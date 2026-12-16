@@ -1,20 +1,8 @@
 % The drawn path belongs to the new tree. The dashed edge existed before the change.
+
 \begin{figure}[htb]
 	\centering
-	\begin{tikzpicture}[drawing,x=1.05cm,y=1cm]
-		\fill[network!6,rounded corners] (-.78,-.52) rectangle (3.77,1.92);
-		\draw[faint,dashed] (3.8,-.52)--(3.8,1.17);
-		\node[network] at (-.32,1.52) {$S$};
-		\node[faint] at (7.95,1.52) {$\bar S$};
-		\draw[network] (0,0)--(1.35,1.1)--(2.55,1.1);
-		\draw[change,very thick] (2.55,1.1)--node[above=1mm] {$\ge (1+\beta)t_*$} (5.05,1.1);
-		\draw[network] (5.05,1.1)--(6.25,1.1)--(7.6,0);
-		\draw[room,densely dashed] (0,0)--node[above=1pt,fill=white] {old length $t_*$} (7.6,0);
-		\foreach \x/\y in {1.35/1.1,2.55/1.1,5.05/1.1,6.25/1.1}
-			\fill[network] (\x,\y) circle (2.2pt);
-		\node[site] at (0,0) {$i$};
-		\node[site] at (7.6,0) {$j$};
-	\end{tikzpicture}
+	\includegraphics[page=10,alt={Adding a dashed edge between i and j to a tree creates a cycle. Removing the highlighted crossing edge restores a tree.}]{diagrams.pdf}
 	\caption{The spanning tree exchange.
 		The solid path connects $i$ and $j$ in a cheapest tree after the length increase.
 		Replace its orange crossing edge by the dashed edge and evaluate the result at the old lengths.

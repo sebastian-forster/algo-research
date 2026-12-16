@@ -1,16 +1,27 @@
-\section{Polynomial local computation in the network}\label{sec:net-poly}
+\subsection{Deterministic scheduling of the rounding operations}\label{sec:net-poly}
 
-In \secref{net-round} we scheduled simultaneous passes by searching a space of $2^{O(\log^2 n)}$ seeds.
-This search is the only obstacle to polynomial local bit computation in Theorem~\ref{thm:net}.
-We give a deterministic replacement with the same $\softO(n)$ round bound.
-We use the gradual random walks of Ghaffari, Grunau and Rozhoň~\cite[Section~2.1 and Algorithm~1 of the full version]{GhaffariGR23}.
-Here we can afford polynomial work to fix each short seed.
-This lets us track the load of each sender directly and require every walk to finish.
+Consider one pass along the segments of \secref{net-round}.
+Give each segment a packet and number its sends in the chosen direction starting at offset zero.
+With initial delay~$d$, the packet sends at offset~$a$ in logical slot~$d+a$.
+The \emph{load} of a processor in a slot is the number of packets it must send in that slot.
+We will choose delays so that all loads are polylogarithmic.
 
-\paragraph{One delay bit at a time}
-Recall that packet~$i$ traverses a segment of length at most~$n$.
-Its send at offset~$a$, starting at zero, is due in slot~$a$ plus its initial delay in $\{0,\ldots,W-1\}$.
-The power of two~$W=O(n)$ bounds both $n$ and the number of sending offsets at each processor.
+\lesson{Spreading the sends over time}
+After removing parallel pairs, find the maximum number of remaining incidences at any processor by a tree maximum.
+Let $W$ be the least power of two at least as large as both this maximum and~$n$.
+Thus $W=O(n)$.
+With delays in $\{0,\ldots,W-1\}$ there are at most $W+n$ slots.
+If we choose the delays uniformly at random, each processor has expected load at most one in each slot.
+Indeed, each sending offset at that processor can contribute in a given slot for at most one delay, and there are at most $W$ such offsets in total.
+
+We turn this expectation into a deterministic guarantee for every processor and every slot.
+Fixing the delays packet by packet could require a separate tree computation for each packet.
+Instead we fix one bit of \emph{every} delay in parallel.
+The gradual random walks of Ghaffari, Grunau and Rozhoň~\cite[Section~2.1 and Algorithm~1 of the full version]{GhaffariGR23} allow us to do this using only short seeds.
+We track the loads directly and force every walk to finish.
+
+\lesson{One delay bit at a time}
+Write the delay of packet~$i$ in $\log_2 W$ bits.
 For each pair~$j$ of a processor and a slot, let $p_{ji}$ be the probability that packet~$i$ requests that send, assuming uniform remaining delay bits.
 A packet may visit the processor repeatedly but has distinct offsets there.
 Thus initially $\sum_i p_{ji}\le 1$.
@@ -27,15 +38,16 @@ Put
 \]
 We fix one bit for every packet in each stage.
 Assuming all sums $\sum_i p_{ji}$ are at most~$B$, we will increase each by at most $B/(2\ell)$ in a stage.
-Since there are at most $\ell$ stages, this preserves the assumption.
+Since the initial sums are at most one and there are at most $\ell$ stages, each sum is at most $1+B/2\le B$.
 At the end each sum counts the actual requests, so $B$ rounds per logical slot suffice.
 
-\paragraph{Choosing the bits}
+\lesson{Choosing the bits}
 Start one variable $x_i$ per packet at zero.
 Move it in steps of $\pm 1/B$ until it reaches $-1$ or $1$, then freeze it.
 During a stage keep $p_{ji},d_{ji}$ fixed and write $X_j=\sum_i d_{ji}x_i$.
 At the end $X_j$ will be the change in the sum of probabilities for~$j$.
-After $t$ steps use the potential
+We need to bound the increase in each load and ensure that every walk reaches an endpoint.
+After $t$ steps we track these goals with the two sums in the potential
 \begin{equation}\label{eq:net-walk}
 	\Phi_t =
 	\frac{\sum_j (1+\eta/(WB))^{WB X_j}}{(1+\eta^2/B)^t}
@@ -53,35 +65,36 @@ With $\theta = WB\log(1+\eta/(WB))\in[\eta/2,\eta]$, use $e^z\le 1+z+z^2$ for $|
 Every active term $1-x_i^2$ loses $1/B^2$ in expectation and frozen terms stay zero.
 Thus the conditional expectation of $\Phi_{t+1}$ is at most~$\Phi_t$.
 
-\begin{algorithm2e}[htb]
+\begin{algorithm}[htb]
+	\small
 	\caption{Choosing the initial delays for one simultaneous pass}\label{alg:net-delay}
-	Initialize empty delay prefixes for all packets\;
-	\For{each of the $\log_2 W$ bit positions in order}{
-		Each sender computes $p_{ji},d_{ji}$ for its own slots and packets\;
-		Set every $x_i=0$\;
-		\For{$t=0,\ldots,T-1$}{
-			Start with the empty prefix of a new sign seed\;
-			\For{each seed bit in order}{
-				Sum the rounded scores of completions for each next bit on the tree\;
-				Announce the bit with smaller sum, breaking ties in favor of zero\;
-			}
-			Use the chosen signs to update all unfrozen $x_i$ by $\pm 1/B$\;
-		}
-		Append bit $(1+x_i)/2$ to the delay of each packet~$i$\;
-	}
-\end{algorithm2e}
+	\begin{algorithmic}[1]
+		\State Initialize empty delay prefixes for all packets
+		\For{each of the $\log_2 W$ bit positions in order}
+			\State Each sender computes $p_{ji},d_{ji}$ for its own slots and packets
+			\State Set every $x_i=0$
+			\For{$t=0,\ldots,T-1$}
+				\State Start with the empty prefix of a new sign seed
+				\For{each seed bit in order}
+					\State Sum the rounded scores of completions for each next bit on the tree
+					\State Announce the bit with smaller sum, breaking ties in favor of zero
+				\EndFor
+				\State Use the chosen signs to update all unfrozen $x_i$ by $\pm 1/B$
+			\EndFor
+			\State Append bit $(1+x_i)/2$ to the delay of each packet~$i$
+		\EndFor
+	\end{algorithmic}
+\end{algorithm}
 
-\paragraph{Fixing a step deterministically}
-Use distinct fixed-length binary packet names of $O(\log n)$ bits.
-A random affine function of the name over the two-element field gives pairwise independent bits, since two distinct names have linearly independent extensions by a leading one.
-Its coefficients form a seed of $O(\log n)$ bits.
+\lesson{Fixing a step deterministically}
+As in \secref{net-round}, one random affine bit per name supplies pairwise independent signs from a seed of $O(\log n)$ bits.
 Each host can reproduce all walks it needs from the announced seeds.
 
 Each sender owns the potential terms for its slots.
 The starting host owns the term for its packet in the second sum.
 For each possible seed a processor evaluates its share~$P$ of $\Phi_{t+1}$ and assigns it the integer score $\lfloor nT P\rfloor$.
 At each bit the two sets of completions have equal size.
-Hence \algref{net-delay} selects a seed with total score at most the initial average, at most $nT\Phi_t$.
+Hence \algorithmref{net-delay} selects a seed with total score at most the initial average, at most $nT\Phi_t$.
 Rounding down loses less than one per processor, so $\Phi_{t+1}\le\Phi_t+1/T$.
 
 There are at most $n(W+n)$ processor-slot pairs and at most $nW$ packets, since each has at least one sending offset.
@@ -100,23 +113,25 @@ For any positive final~$X_j$ we have
 \]
 as required.
 
-\paragraph{Bit costs}
+\lesson{Bit costs}
 For any proposed step the first sum in~\eqref{eq:net-walk}, including its denominator, grows by at most a factor of three.
 The second grows by at most $2B$, since each active term before rescaling is at least $1/B$.
 Thus every candidate score is polynomially bounded.
 Even the sum over all processors and seed completions fits in $O(\log n)$ bits.
 The powers in~\eqref{eq:net-walk} have polynomially bounded integer exponents and rational bases of logarithmic bit length.
 Exact local evaluation and enumeration of the seeds take polynomial bit time.
-There are only polylogarithmically many seed bits to fix in all, each using a tree sum and an announcement.
+There are only polylogarithmically many seed bits to fix in all, each using a tree sum and an announcement in $O(n)$ rounds.
 
-The marking procedure in \secref{net-round} already has a logarithmic seed.
-One can construct its field by enumerating monic binary polynomials of logarithmic degree and testing irreducibility by trial division.
+\lesson{Completing the rounding}
+Once the delays are fixed, each processor simulates a slot by broadcasting its scheduled words in sequence, including the intended edge name with each word.
+All processors advance to the next slot after $B$ rounds.
+Thus a packet sent in one slot is available for forwarding in the next.
+The $O(n)$ slots and the choice of delays together take $\softO(n)$ rounds per pass.
+There are only polylogarithmically many passes over all merging phases and grid bits, so rounding takes $\softO(n)$ rounds.
+
+Enumerating the seeds for the marks also takes polynomial local bit time in \secref{net-round}.
 The bisections and rational powers of \secref{net-short} have polynomial bit cost because every iteration rounds the communicated values afresh and the integer powers have logarithmic exponents.
-For \secref{net-mirror}, reduce logarithm arguments by powers of two to $[1,2]$.
-For $z$ in this interval use
-$\log z=2\sum_{k\ge0}((z-1)/(z+1))^{2k+1}/(2k+1)$.
-The ratio inside the power is at most $1/3$.
-For exponentials the clipped argument has magnitude $O(\log H)$.
-In each case $O(\log H)$ Taylor terms give any fixed inverse-polynomial accuracy by geometric decay or the factorial remainder bound.
-Use rational approximations also for the clipping thresholds before rounding, since perturbing a threshold by a given amount changes the clipped value by at most that amount.
-This proves polynomial local bit computation for the full network algorithm.
+In \secref{net-mirror}, the clipped exponent is a rational of magnitude $O(\log H)$.
+The Taylor expansion of the exponential through $O(\log H)$ terms gives any prescribed inverse-polynomial accuracy by the factorial remainder bound.
+All other operations in the update are rational.
+Thus the entire algorithm uses polynomial local bit computation, completing the proof of Theorem~\ref{thm:net}.

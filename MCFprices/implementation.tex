@@ -40,7 +40,7 @@ Repeat this operation for subsequent layers.
 	Each replacement increases the maximum distance to the root by at most~$H_*$.
 \end{proof}
 
-\paragraph{Finding the additions}
+\lesson{Finding the additions}
 For layer one we may scan all arcs.
 For layer $j>1$ inspect only arcs already above the threshold $k_{j-1}/t$ in~\eqref{eq:eligible} and arcs reset since the latest build of layer~$j-1$.
 Every other estimate was covered by the earlier layers and is unchanged.
@@ -61,7 +61,7 @@ Consequently the total size of the graphs handed to the tree constructor, includ
 Here we used $V_*\le200\kappa\sqrt{DG}/\nu$ from~\eqref{eq:mass}.
 We charge restoring a replaced tree to its construction.
 
-\paragraph{Finding the moves}
+\lesson{Finding the moves}
 Keep the sum of the stored residual in each current subtree, with a heap of absolute sums divided by capacities.
 Refreshing one arc changes just two root paths.
 At replacement subtract from each marked vertex's sum the sums of its \emph{marked} children.
@@ -82,7 +82,7 @@ Future changes of its difference are the signed sum along the path $P_i$ between
 All newly created edges start at zero.
 This convention stores increments of terminal prices relative to~$\vect P_0$ up to an irrelevant translation.
 
-Why does expanding the paths through successive versions stay cheap?
+Even after many replacements, one path per version suffices to read a price difference.
 Let $x_j(u,v)$ be the sum of differences from $u$ to~$v$ in the tree through layer~$j$, including changes that have since been made in higher layers.
 For vertices already present we have
 \begin{equation}\label{eq:path}
@@ -94,12 +94,11 @@ Backtracking cancels before we expand the next path.
 
 \input{fig-cancel}
 
-Thus we need only one simple path per version.
 Keep parent pointers indexed by layer, appending changes only for the marked vertices.
 Undo versions in reverse order, restoring each difference by adding the signed sum on its replacement path to the saved offset.
 A read takes $O((r+1)h_*\log(r+2))$ operations.
 
-For the average in \algref{average}, keep a second copy of this representation.
+For the average in \algorithmref{average}, keep a second copy of this representation.
 A shift after $\ell$ saves contributes $K-\ell$ times its signed increment to this copy.
 Each subsequent save then counts it once.
 At termination read the accumulated differences, divide by~$K$ and add the starting prices.
@@ -107,9 +106,8 @@ A traversal of the base tree suffices after undoing all layers.
 
 \subsubsection{Updating the drops on sensitive arcs}\label{sec:reports}
 
-We need to know about a large signed change at the time of a gradient test.
-A change that has already canceled can safely be ignored.
-This is the distinction that permits a simple implementation for trees.
+At a gradient test we need the net change since the last refresh.
+Intervening changes that cancel can be ignored.
 For comparison, van den Brand et al.~\cite[Definition 5.7 and Theorem 5.8 in the full version]{BrandCKLMPGS24} consider propagation of nonnegative increments through more general layered graphs.
 
 A live edge publishes its exact signed difference.
@@ -124,7 +122,7 @@ Impose only a local accuracy requirement,
 	\tau=\frac{\delta}{4(r+2)h_*}.
 \]
 
-\paragraph{The accuracy of an original drop}
+\lesson{The accuracy of an original drop}
 Apply~\eqref{eq:path} to the published values, replacing $o_i$ by $o_i+\rho_i$.
 Subtract the exact identity.
 Only the original arc's own discrepancy and one simple path of discrepancies per replacement remain.
@@ -134,19 +132,24 @@ Thus multiplying by~$a_e$ gives error at most $(1+rh_*)\tau\le\delta/4$.
 An exact read at the last publication of the original arc and another now can differ by at most $\delta/2$ in normalized units if that publication is unchanged.
 Keep the published value separate from the exact drop stored for computing the gradient.
 
-\paragraph{A deadline for each subscription}
+\lesson{A deadline for each subscription}
 Let $F_i$ accumulate the absolute changes in~$f_i$.
 When the subscriber recomputes its estimate, give it a deadline $\tau/(H_*C_i)$ above the current counter on every edge of its path.
 Use a heap per publishing edge.
 Process due deadlines from newer to older levels before testing the gradient.
 
-\begin{algorithm2e}[htb]
+\begin{algorithm}[htb]
+	\small
 	\caption{Recompute one subscriber~$i$ when any of its deadlines is reached}\label{alg:publish}
-	$z\gets o_i+\sum_{k\in P_i}\pm f_k$\;
-	$F_i\gets F_i+|z-f_i|$ and $f_i\gets z$\;
-	Replace the deadlines on $P_i$ by $F_k+\tau/(H_*C_i)$ for $k\in P_i$\;
-	\If{$i$ is an original arc}{Flag it for one exact refresh before the next test\;}
-\end{algorithm2e}
+	\begin{algorithmic}[1]
+		\State $z\gets o_i+\sum_{k\in P_i}\pm f_k$
+		\State $F_i\gets F_i+|z-f_i|$ and $f_i\gets z$
+		\State Replace the deadlines on $P_i$ by $F_k+\tau/(H_*C_i)$ for $k\in P_i$
+		\If{$i$ is an original arc}
+			\State Flag it for one exact refresh before the next test
+		\EndIf
+	\end{algorithmic}
+\end{algorithm}
 
 A path has at most $H_*$ terms, proving the local error bound.
 On suspension $o_i=f_i=x_i$ and the new path starts at zero.
@@ -159,13 +162,13 @@ Build the required suffix once after all such resets.
 Each undo takes place at fixed prices.
 This implements the batching convention of \secref{average}.
 
-\paragraph{Charging a change once per layer}
-Give each newly built edge a fresh index.
-Let $V_i$ be the total variation of its published difference over its lifetime.
-Give original arcs rank one and edges created at layer~$j$ rank $d_i=j+2$, including the base at $j=0$.
-Direct changes on live edges cost $\mass$ in capacity times variation.
-Every other publication changes the estimate by at most the sum of changes on its path since the preceding recomputation, including the forced publication on undo.
+\lesson{Charging a change once per layer}
+Let $V_i$ be the total variation of a published difference over its lifetime, using a fresh index for every new edge.
+The live edges receive direct updates of total capacity-weighted variation $\mass$.
+At a recomputation, including the forced one on undo, a subscriber's change is at most the sum of changes on its path since it last recomputed.
+Thus we need only count how many layers can charge the same change.
 
+Give original arcs rank one and edges created at layer~$j$ rank $d_i=j+2$, including the base at $j=0$.
 For any publishing edge~$k$, the total capacity of subscribers on it is at most~$C_k$ by our choice of path sums.
 Each has rank at most $d_k-1$.
 Intervals charged by a particular subscription are disjoint.
@@ -216,8 +219,8 @@ We give an implementation that uses exactly the polynomial-range hypothesis of t
 
 \subsubsection{Choosing the number of layers}
 
-All estimates used in the theorem must hold simultaneously.
-Fix, for sufficiently large~$D$,
+The number of layers trades the loss in quality $A^{r+1}$ against the work factor $b$ between consecutive layers.
+For sufficiently large~$D$ take
 \[
 	r=\lfloor(\log_2 D)^{1/20}\rfloor,\qquad
 	b=\lceil D^{1/r}\rceil,\qquad K=b^r,\qquad Q=A^{r+1}.
@@ -243,4 +246,3 @@ This proves the deterministic part of Theorem~\ref{thm:variants}.
 The tree theorem supplies the only graph construction of more than polylogarithmic overhead per input edge.
 The factors from the number of layers and the loss in quality also matter.
 The next algorithm changes how the cuts are used so that their weights need never be rebuilt during a refinement.
-

@@ -1,22 +1,25 @@
 \section{Precision, comparisons and certification}\label{sec:precision}
 
-The output of each algorithm consists of integers.
-This fact helps with the last step, but does little by itself to justify the intervening comparisons.
+Each of the five algorithms returns an integral optimum on feasible inputs.
+We account for the additional rational outputs of Corollary~\ref{cor:optface} in \secref{face-models}.
+Integrality helps with the final cost comparison, but we also need to justify the intervening comparisons.
 For instance, on a tree cut the computed imbalance may be arbitrarily close to the threshold that triggers a price change.
 We describe which tests can tolerate error and which quantities must be represented consistently.
 
-\paragraph{Computational models}
+\lesson{Computational models}
 The bit estimates of \secref{two-round} include the private linear algebra and the representation of the public distribution.
 In the network we charge for actual messages in \secref{net-mirror}, \secref{net-short} and \secref{net-round}.
-Appendix~\ref{sec:net-poly} gives a polynomial local bit bound as well.
+\secref{net-poly} gives the deterministic schedule and bounds the local bit computation.
 The word implementation on planar graphs is proved in \secref{pl-bits}, including the repeated use of the same approximate inverse circuit.
 The bit complexity of Theorem~\ref{thm:main} is proved in \secref{dense}.
-Here we discuss the arithmetic algorithms of Sections~\ref{sec:scaling} and~\ref{sec:wide}.
+For the projected algorithm of \secref{flow} we count real arithmetic operations, including square roots.
+This convention is independent of the bit bound.
+Here we discuss the arithmetic implementations on the split graph and in parallel in Sections~\ref{sec:scaling} and~\ref{sec:wide}.
 We separate the storage needed by the price updates from the implementations of the tree and cut constructions that they call.
 
 \subsection{Reusing a tree without accumulating price errors}
 
-Let $N$ be the polynomial size bound in \algref{outer}.
+Let $N$ be the polynomial size bound in \algorithmref{outer}.
 Use integer upper bounds for the qualities, rounding them up to powers of two.
 The values $t$ in \secref{descent} are powers of two.
 Take a common mesh $2^{-j}$ with $j=C\log_2 N$ for a sufficiently large absolute integer~$C$.
@@ -64,7 +67,7 @@ The resulting induction justifies the polynomial bounds used to choose the mesh.
 The error from the retained multipliers is charged exactly as before.
 In particular no nearly equal decisions have to be resolved by increasing the precision during the run.
 
-For \algref{first} one can use exact rational tests and round only the shift heights in the same way.
+For \algorithmref{first} one can use exact rational tests and round only the shift heights in the same way.
 Even the sum of all the individual rational amounts can be computed exactly with finite precision.
 A common mesh for those sums is also possible by leaving a gap between the move and stop thresholds.
 In \secref{repair} compute the individual floors, check the tree correction and compare the final integral cost with the price bound by exact integer arithmetic.
@@ -78,7 +81,7 @@ The decrease estimate uses the actual height and the count changes by the same c
 For the width and amount tables take a second common dyadic mesh of spacing $2^{-C\lceil\log_2^2 H\rceil}$.
 The following observations explain the larger exponent.
 
-\paragraph{Copying a length}
+\lesson{Copying a length}
 At any time each length is a lower bound $l_i$ of some arc multiplied by $(1+\beta)^k$ for an integer~$k$.
 A simultaneous raise copies a shortest length and increases its exponent by one.
 Both the length and its starting lower bound lie between inverse-polynomial and polynomial bounds by \secref{wide-moves} and \secref{wide-scale}.
@@ -91,7 +94,7 @@ For the global sum of $t_e\hat w_e$ one may instead round each product to absolu
 Use threshold $16n$ with these sums.
 Taking width measurement error below one percent gives true mass above $8n$ on a decrease and at most $32n$ on the tested arcs at a save, as required.
 
-\paragraph{Reading an arc}
+\lesson{Reading an arc}
 The profits have polynomial magnitude because the costs, number of shifts, shift heights and total doubling factor are polynomially bounded.
 Hence at a refresh $w_e\ge H^{-O(p)}$ by~\eqref{eq:wide-arc}, even before the first length increases.
 All powers in the rational argument of the root have polylogarithmic bit length.

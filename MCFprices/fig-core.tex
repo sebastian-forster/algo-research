@@ -1,24 +1,6 @@
 \begin{figure}[htb]
 	\centering
-	\begin{tikzpicture}[drawing,x=1.1cm,y=.77cm]
-		\foreach \x/\y/\n in {0/3/r,-2/2/a,2/2/b,-3/1/c,-1/1/d,1/1/e,3/1/f}
-			\coordinate (\n) at (\x,\y);
-		\foreach \x/\n in {-3/c,-1/d,1/e,3/f}{
-			\foreach \s in {-.5,.5}{
-				\draw[tick] (\n)--(\x+\s,0);
-				\fill[network] (\x+\s,0) circle (2pt);
-			}
-		}
-		\draw[tick] (a)--(c) (b)--(f);
-		\draw[network,very thick] (-.5,0)--(d)--(a)--(r)--(b)--(e)--(1.5,0);
-		\draw[change,very thick] (-.5,0) to[bend right=26] (1.5,0);
-		\foreach \n in {r,a,b,c,d,e,f}\fill[network] (\n) circle (2pt);
-		\node[room,align=center] at (-3.65,2.7) {Aggregate\\at the attachment};
-		\draw[room,->] (-3,2.36)--(-2.2,2.06);
-		\node[change] at (.5,-.88) {One extra edge};
-		\node[network] at (3.4,2.7) {Core paths};
-		\draw[network,->] (2.65,2.6)--(1.56,2.31);
-	\end{tikzpicture}
+	\includegraphics[page=9,alt={A tree with one extra edge. Each branch outside its core moves with the core vertex where it attaches.}]{diagrams.pdf}
 	\caption{A core with one extra edge.
 		The gray branches retain their old tests.
 		A core price shift moves an entire gray branch with its attachment.}

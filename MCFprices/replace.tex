@@ -1,10 +1,15 @@
-\begin{algorithm2e}[htb]
+\begin{algorithm}[htb]
+	\small
 	\caption{Replacing a tree after a batch of positive weight additions}\label{alg:replacement}
-	Mark the root paths from the endpoints of all additions\;
-	\If{no path was marked}{\Return the current tree\;}
-	Collect each marked edge once and insert the additions as chords\;
-	Construct a tree for this smaller graph with every marked vertex a terminal\;
-	Suspend the marked edges, recording their differences and replacement paths\;
-	Keep the other branches attached and aggregate their residuals at the marked vertices\;
-	\Return the resulting tree rooted at the new root\;
-\end{algorithm2e}
+	\begin{algorithmic}[1]
+		\State Mark the root paths from the endpoints of all additions
+		\If{no path was marked}
+			\State \Return the current tree
+		\EndIf
+		\State Collect each marked edge once and insert the additions as chords
+		\State Construct a tree for this smaller graph with every marked vertex a terminal
+		\State Suspend the marked edges, recording their differences and replacement paths
+		\State Keep the other branches attached and aggregate their residuals at the marked vertices
+		\State \Return the resulting tree rooted at the new root
+	\end{algorithmic}
+\end{algorithm}

@@ -2,13 +2,15 @@
 % Load after \documentclass[a4paper,11pt]{article}.
 % See main.tex for a starter and example.tex for a complete example.
 \NeedsTeXFormat{LaTeX2e}[2021-06-01]
-\ProvidesPackage{tcs-template}[2026/12/14 v0.8 TCS research papers]
+\ProvidesPackage{tcs-template}[2026/12/16 v0.9 TCS research papers]
 
 % Options ------------------------------------------------------------------
 % The default draft mode shows line numbers and margin notes.
 % Use final to hide both.
 % Use workingpaper for a subtitle and authorshipnote for a shared footnote.
 % Use hidelinks for black links on screen and in print.
+% For the tagged version, input tcs-accessible.tex before the document class.
+% The build script does this automatically in accessible mode.
 \newif\iftcs@review
 \newif\iftcs@hidelinks
 \newif\iftcs@authorshipnote
@@ -27,11 +29,24 @@
 % LuaLaTeX and XeLaTeX read UTF-8 natively.
 % Font filenames let TeX Live find IBM Plex without system font installation.
 \RequirePackage{iftex}
+% Tagging starts before the class. Follow the actual LaTeX tagging state.
+% A reading copy always omits editorial marks, even with a draft source.
+\newif\iftcs@tagged
+\ExplSyntaxOn
+\cs_if_exist:NT \tag_if_active:T { \tag_if_active:T { \tcs@taggedtrue } }
+\ExplSyntaxOff
+\iftcs@tagged
+	\RequireLuaTeX
+	\tcs@reviewfalse
+\fi
 \ifPDFTeX
 	\RequirePackage[T1]{fontenc}
 	\RequirePackage{amssymb}
 \fi
-\RequirePackage{mathtools,amsthm,thmtools}
+\RequirePackage{mathtools,amsthm}
+\iftcs@tagged\else
+	\RequirePackage{thmtools}
+\fi
 \ifPDFTeX
 	% Keep Plex for text and operators under pdfLaTeX.
 	% The STIX Two math italics in NewTX are scaled to match Plex's x-height.
@@ -75,35 +90,48 @@
 % Page layout and draft annotations ----------------------------------------
 \RequirePackage[DIV=11]{typearea}
 \RequirePackage{microtype}
-\RequirePackage[font=small]{caption}
+\RequirePackage{graphicx}
+\iftcs@tagged\else
+	\RequirePackage[font=small]{caption}
+\fi
 % Use \toprule, \midrule and \bottomrule in tables.
 \RequirePackage{booktabs}
+% Inside a table, mark the header rows just before the tabular environment.
+% Group this declaration locally if a float contains several tables.
+\NewDocumentCommand{\tableheaderrows}{m}{%
+	\iftcs@tagged\tagpdfsetup{table/header-rows={#1}}\fi}
 \RequirePackage{xcolor}
-\RequirePackage{lineno}
-\setlength{\marginparwidth}{2cm}
-\iftcs@review
-	\linenumbers
+\iftcs@tagged
+	\NewDocumentCommand{\reviewnote}{o +m}{}
 \else
-	\PassOptionsToPackage{disable}{todonotes}
+	\RequirePackage{lineno}
+	\setlength{\marginparwidth}{2cm}
+	\iftcs@review
+		\linenumbers
+	\else
+		\PassOptionsToPackage{disable}{todonotes}
+	\fi
+	\RequirePackage[textwidth=2cm,textsize=footnotesize]{todonotes}
+	% Optional initials distinguish coauthors' notes in a draft.
+	\NewDocumentCommand{\reviewnote}{o m}{%
+		\todo[linecolor=green!50!black,backgroundcolor=green!25,bordercolor=green!50!black]%
+			{\scriptsize\IfValueT{#1}{\textbf{#1}\enspace}#2}}
 \fi
-\RequirePackage[textwidth=2cm,textsize=footnotesize]{todonotes}
-% Optional initials distinguish coauthors' notes in a draft.
-\NewDocumentCommand{\reviewnote}{o m}{%
-	\todo[linecolor=green!50!black,backgroundcolor=green!25,bordercolor=green!50!black]%
-		{\scriptsize\IfValueT{#1}{\textbf{#1}\enspace}#2}}
 
 % Pseudocode ---------------------------------------------------------------
-% Use the algorithm2e environment for numbered procedures.
-\RequirePackage[algo2e,ruled,vlined,linesnumbered]{algorithm2e}
-\DontPrintSemicolon
-\SetKwProg{Procedure}{Procedure}{}{}
-% Plex has no small caps. Keep mixed-case procedure names in Plex Sans.
-\SetProcNameSty{textsf}
-\SetFuncSty{textsf}
-\SetKw{KwAnd}{and}
-\SetKw{KwDo}{do}
-\newcommand{\tcsCommentFont}[1]{\textit{#1}}
-\SetCommentSty{tcsCommentFont}
+% The algorithm environment supplies the number, caption and horizontal rules.
+% Use [H] to keep a procedure beside its explanation in reading order.
+\RequirePackage[ruled]{algorithm}
+% Keep every \End... command in the source. In the compact edition, guides
+% show block scope. The tagged list needs explicit words at block boundaries.
+\iftcs@tagged
+	\RequirePackage[indLines=true,noEnd=false]{algpseudocodex}
+\else
+	\RequirePackage[indLines=true,noEnd=true]{algpseudocodex}
+\fi
+\tikzset{algpxIndentLine/.style={draw=black,line width=.45pt}}
+% Plex has no small caps. Set procedure names and calls in Plex Sans.
+\algrenewcommand\textproc{\textsf}
 \hyphenation{pseudo-code}
 
 % Quotations and references ------------------------------------------------
@@ -128,24 +156,48 @@
 % Keep the name from each \paperauthor and discard the contact details.
 \RequirePackage[pdfusetitle]{hyperref}
 \pdfstringdefDisableCommands{\let\paperauthor\@firstoftwo}
-
-% Line numbers can interrupt the clipping path of a wrapped link.
-% Use ordinary color in drafts and print-black links in the final PDF.
-\iftcs@hidelinks
-	\hypersetup{hidelinks}
-\else
-	\iftcs@review
-		\hypersetup{colorlinks}
-	\else
-		\RequirePackage[ocgcolorlinks]{ocgx2}
-	\fi
+\iftcs@tagged
+	% The tagged title code also derives XMP metadata from the byline.
+	\ExplSyntaxOn
+	\text_declare_purify_equivalent:Nn \paperauthor { \use_i:nn }
+	\ExplSyntaxOff
 \fi
+
+% Place \alglabel{...} on the step itself so the link lands on that line.
+% Its number can differ between the compact and explicit editions.
+\NewDocumentCommand{\alglabel}{m}{%
+	\ifdefined\MakeLinkTarget\MakeLinkTarget{}\else\phantomsection\fi%
+	\label{#1}}
+
+% Underline links in the reading copy. The optional print layer is confined
+% to ordinary final output, where line numbers cannot interrupt wrapped links.
 \colorlet{DarkRed}{red!50!black}
 \colorlet{DarkGreen}{green!50!black}
 \colorlet{DarkBlue}{blue!50!black}
+\iftcs@tagged
+	\colorlet{DarkGreen}{green!37!black}
+	\hypersetup{pdfdisplaydoctitle=true}
+	\iftcs@hidelinks
+		\hypersetup{hidelinks}
+	\else
+		\hypersetup{colorlinks=true,pdfborderstyle={/S/U/W 0.6},pdfborder={0 0 0.6},
+			linkbordercolor=DarkRed,citebordercolor=DarkGreen,urlbordercolor=DarkBlue}
+	\fi
+\else
+	\hypersetup{pdflang=en-US}
+	\iftcs@hidelinks
+		\hypersetup{hidelinks}
+	\else
+		\iftcs@review
+			\hypersetup{colorlinks}
+		\else
+			\RequirePackage[ocgcolorlinks]{ocgx2}
+		\fi
+	\fi
+\fi
 \hypersetup{
 	linkcolor=DarkRed,citecolor=DarkGreen,urlcolor=DarkBlue,
-	bookmarksnumbered=true,linktocpage=true,pdflang=en-US
+	bookmarksnumbered=true,linktocpage=true
 }
 
 % Citation labels ----------------------------------------------------------
@@ -172,31 +224,50 @@
 	\else
 		Our names identify the humans who initiated and directed this project. We%
 	\fi
-	\space do not claim authorship in the traditional sense for the
+	\space do not claim \mbox{authorship} in the traditional sense for the
 	AI-generated mathematical development and manuscript.%
 	\ifcsname r@sec:ai-declaration\endcsname
 		\space See the \mbox{\hyperref[sec:ai-declaration]{AI Declaration}} for the
 		respective human and AI contributions.%
 	\fi}
 
-% Article normally gives a title mark zero width. Restore the ordinary
-% mark inside a name so that a personal \thanks can sit beside a shared one.
-\let\tcs@makefnmark\@makefnmark
-\newsavebox{\tcs@authormark}
-\newcommand{\tcs@authorname}[1]{%
-	\global\advance\tcs@authorcount\@ne
-	\iftcs@authorshipnote
-		\let\@makefnmark\tcs@makefnmark
-		\ifnum\tcs@authorcount=\@ne
-			% Reserve this mark before any personal notes. Article typesets
-			% the footnote text after all the authors have been counted.
-			\global\setbox\tcs@authormark=\hbox{%
-				\thanks{\protect\authorshipnotetext}}%
-		\fi
-		#1\nobreak\copy\tcs@authormark
-	\else
-		#1%
-	\fi}
+\iftcs@tagged
+	% Keep each author mark in reading order and reuse the footnote number.
+	% A personal \thanks must occupy space beside the common mark.
+	\newcommand{\tcs@authorname}[1]{%
+		\global\advance\tcs@authorcount\@ne
+		\begingroup
+			\iftcs@authorshipnote\let\rlap\@firstofone\fi
+			#1%
+		\endgroup
+		\iftcs@authorshipnote
+			\ifnum\tcs@authorcount=\@ne
+				\thanks{\protect\authorshipnotetext}%
+				\xdef\tcs@sharedmark{\the\c@footnote}%
+			\else
+				\rlap{\footnotemark[\tcs@sharedmark]}%
+			\fi
+		\fi}
+\else
+	% Article normally gives a title mark zero width. Restore the ordinary
+	% mark inside a name so that a personal \thanks can sit beside a shared one.
+	\let\tcs@makefnmark\@makefnmark
+	\newsavebox{\tcs@authormark}
+	\newcommand{\tcs@authorname}[1]{%
+		\global\advance\tcs@authorcount\@ne
+		\iftcs@authorshipnote
+			\let\@makefnmark\tcs@makefnmark
+			\ifnum\tcs@authorcount=\@ne
+				% Reserve this mark before any personal notes. Article typesets
+				% the footnote text after all the authors have been counted.
+				\global\setbox\tcs@authormark=\hbox{%
+					\thanks{\protect\authorshipnotetext}}%
+			\fi
+			#1\nobreak\copy\tcs@authormark
+		\else
+			#1%
+		\fi}
+\fi
 
 % Inside \author, separate these blocks with the standard \and.
 % Each block wraps independently. Use \\ between lines of contact details.
@@ -245,24 +316,40 @@
 	\addcontentsline{toc}{section}{\appendixname}}
 
 % Theorems and proofs ------------------------------------------------------
-% Match the weight of surrounding text. Adapted from andybuckley
-% (https://tex.stackexchange.com/a/124311) and the hook in egreg's
-% https://tex.stackexchange.com/a/41388. Reset the weight in theorem
-% notes as in Jonathan's https://tex.stackexchange.com/a/653419.
-\AddToHook{bfseries}{\ifmmode\else\boldmath\fi}
-\AddToHook{mdseries}{\ifmmode\else\unboldmath\fi}
-\AddToHook{normalfont}{\ifmmode\else\unboldmath\fi}
-\declaretheoremstyle[
-	spaceabove=\topsep,spacebelow=\topsep,postheadspace=5pt plus 1pt minus 1pt,
-	bodyfont=\itshape,headfont=\bfseries,notefont=\normalfont
-]{tcsplain}
-\declaretheorem[style=tcsplain,numberwithin=section]{theorem}
-% Include the section in each PDF target before the other environments
-% inherit the counter, keeping links to 1.1, 2.1 and A.1 distinct.
-\renewcommand*{\theHtheorem}{\theHsection.\arabic{theorem}}
-\declaretheorem[style=tcsplain,numberlike=theorem]%
-	{lemma,proposition,corollary,definition,claim,observation}
-\declaretheorem[style=remark,numberlike=theorem]{remark}
+% In tagged papers, use the native theorem support in amsthm.
+% Keep the same environment names and counter sequence in both editions.
+\iftcs@tagged
+	\newtheorem{theorem}{Theorem}[section]
+	\renewcommand*{\theHtheorem}{\theHsection.\arabic{theorem}}
+	\newtheorem{lemma}[theorem]{Lemma}
+	\newtheorem{proposition}[theorem]{Proposition}
+	\newtheorem{corollary}[theorem]{Corollary}
+	\newtheorem{definition}[theorem]{Definition}
+	\newtheorem{claim}[theorem]{Claim}
+	\newtheorem{observation}[theorem]{Observation}
+	\theoremstyle{remark}
+	\newtheorem{remark}[theorem]{Remark}
+	\theoremstyle{plain}
+\else
+	% Match the weight of surrounding text. Adapted from andybuckley
+	% (https://tex.stackexchange.com/a/124311) and the hook in egreg's
+	% https://tex.stackexchange.com/a/41388. Reset the weight in theorem
+	% notes as in Jonathan's https://tex.stackexchange.com/a/653419.
+	\AddToHook{bfseries}{\ifmmode\else\boldmath\fi}
+	\AddToHook{mdseries}{\ifmmode\else\unboldmath\fi}
+	\AddToHook{normalfont}{\ifmmode\else\unboldmath\fi}
+	\declaretheoremstyle[
+		spaceabove=\topsep,spacebelow=\topsep,postheadspace=5pt plus 1pt minus 1pt,
+		bodyfont=\itshape,headfont=\bfseries,notefont=\normalfont
+	]{tcsplain}
+	\declaretheorem[style=tcsplain,numberwithin=section]{theorem}
+	% Include the section in each PDF target before the other environments
+	% inherit the counter, keeping links to 1.1, 2.1 and A.1 distinct.
+	\renewcommand*{\theHtheorem}{\theHsection.\arabic{theorem}}
+	\declaretheorem[style=tcsplain,numberlike=theorem]%
+		{lemma,proposition,corollary,definition,claim,observation}
+	\declaretheorem[style=remark,numberlike=theorem]{remark}
+\fi
 
 % Matrices and vectors -----------------------------------------------------
 % Bold italic symbols denote whole matrices and vectors.

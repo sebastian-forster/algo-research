@@ -1,58 +1,52 @@
 \subsection{Certifying progress with cut tests}\label{sec:descent}
 
-The preceding argument used the \emph{current} amounts to measure the size of a cut.
-Each move changes all the amounts crossing it.
-To reuse cut tests we would like to work with the \emph{initial} amounts instead.
-We now develop the estimates needed to do so.
-Fix one call to $\Refine$.
-We know the trial amounts $\vect a=\vect X(\vect P_0)$.
-We would like to know which price differences need to change, and by how much.
+Rebuilding a tree after every move is expensive because the weight of every arc crossing the chosen cut changes.
+We would like to keep the weights from the start of the refinement and adjust only those that prove too small.
+Fix one call to $\Refine$ and write $\vect a=\vect X(\vect P_0)$ for the initial weights.
 For each split arc measure the change in units of its initial denominator,
 \[
 	p_e=a_e\col e\tran(\vect P-\vect P_0),\qquad
 	q_e=a_e\col e\tran(\vect Y-\vect P_0).
 \]
 Thus $X_e(\vect P)=a_e/(1-p_e)$ and the domain is $p_e<1$.
-To lighten notation we refer to $p_e$ as the \emph{drop}.
-Use $s_e=(1-p_e)/(1-q_e)$.
-Then
+Call $p_e$ the \emph{drop} and $q_e$ its target.
+With $s_e=(1-p_e)/(1-q_e)$ our error and initial promise become
 \begin{equation}\label{eq:budget}
 	J(\vect P)=\sum_e\psi(s_e),\qquad
 	\sum_e\frac{q_e^2}{1-q_e}\le G,\qquad
 	t=\sqrt{G/D}\le1 .
 \end{equation}
-The number~$t$ is the natural scale for a typical small error, since $\psi(1+x)$ is quadratic near zero.
-Individual errors can be much larger.
+Near zero the initial error of one arc is quadratic in its target drop, so $t$ is the natural scale for small target drops.
+Individual targets can be much larger.
+For later use, Cauchy--Schwarz gives
+\[
+	\norm{\vect q}_1^2\le G\sum_e(1-q_e)\le G(D+\norm{\vect q}_1),
+	\qquad\text{hence}\qquad \norm{\vect q}_1\le 2Dt.
+\]
 
 \subsubsection{The balance equations as a gradient}
 
-The derivative of $-\log(1-p)$ is precisely the factor by which the amount changes.
-Consider the convex function
+In these variables the potential $V$ of \secref{weights} is
 \[
 	V(\vect P)=-\sum_e\log(1-p_e)-\vect d\tran(\vect P-\vect P_0).
 \]
-This is the change in the logarithmic normalizing factor for the exponential proposals of \secref{weights}, including the common demand term.
-Its gradient $\matr B\vect X(\vect P)-\vect d$ is the imbalance.
-It vanishes at~$\vect Y$.
-Writing $\phi(s)=s-1-\log s$ and using $\matr B\vect X(\vect Y)=\vect d$ gives
+Its gradient is the imbalance $\matr B\vect X(\vect P)-\vect d$.
+The relative entropy identity of \secref{weights} gives
+$V(\vect P)-V(\vect Y)=\sum_e\phi(s_e)\le J(\vect P)$.
+The negative derivative toward the target measures the full error.
+For each arc
 \[
-	V(\vect P)-V(\vect Y)=\sum_e\phi(s_e)\le J(\vect P).
+	\left(\frac1{1-p_e}-\frac1{1-q_e}\right)(p_e-q_e)=\psi(s_e).
 \]
-Indeed $\psi(s)=\phi(s)+\phi(1/s)$.
-Even better, pairing the gradient with the unknown price error gives exactly the quantity we want,
-\[
-	\langle\nabla V(\vect P),\vect P-\vect Y\rangle
-	=\sum_e\left(\frac1{1-p_e}-\frac1{1-q_e}\right)(p_e-q_e)
-	=J(\vect P).
-\]
+Summing and using $\matr B\vect X(\vect Y)=\vect d$ gives
+$\langle\nabla V(\vect P),\vect P-\vect Y\rangle=J(\vect P)$.
 
-\paragraph{Leaving a margin}
+\lesson{Leaving a margin}
 Near $p_e=1$ the derivative changes too quickly for a uniform step size.
 Following Wice~\cite[Section 3]{Wice26}, compare instead to
 $\vect U=\sigma\vect P_0+(1-\sigma)\vect Y$ for a small constant $\sigma>0$.
 Its drops $u_e=(1-\sigma)q_e$ lie below $1-\sigma$.
 Here and below $u_e$ on a split arc denotes this comparison drop.
-We can see the cost of the shift directly.
 By convexity $\langle\nabla V(\vect P),\vect P-\vect P_0\rangle\ge V(\vect P)-V(\vect P_0)\ge-G$.
 Taking the same convex combination of the two inner products gives
 \begin{equation}\label{eq:shift}
@@ -60,7 +54,7 @@ Taking the same convex combination of the two inner products gives
 	\ge (1-\sigma)J(\vect P)-\sigma G .
 \end{equation}
 
-\paragraph{Discouraging very small denominators}
+\lesson{Discouraging very small denominators}
 Set $\sigma=\zeta=2^{-12}$ and $\kappa=128\lceil\log_2(2D)\rceil/\sigma$.
 Let $w(p)$ be the linear interpolation of the values $2^j$ at integer arguments~$j$, evaluated at $\kappa\max(0,p-1+\sigma)$.
 Define $Z(0)=0$ and $Z'(p)=w(p)-1$.
@@ -71,16 +65,20 @@ In particular
 \[
 	Z'(p_e)(p_e-u_e)=(w(p_e)-1)|p_e-u_e|.
 \]
-We will abbreviate $w(p_e)$ to $w_e$.
+Write $w_e=w(p_e)$.
+We will use two elementary bounds on this penalty.
+On every smooth piece $0\le w'\le\kappa w$, so $\log w$ is $\kappa$-Lipschitz.
+Once $w\ge2$ we have $w'\le2\kappa Z'$.
+Integrating from the point where $w=2$ gives $w\le2+2\kappa Z$.
+
+These estimates will also apply to our two algorithms in cut coordinates.
+In particular, the calculation of~\eqref{eq:shift} only requires the drops to depend linearly on the unknowns and the unpenalized gap to equal $\sum_e\phi(s_e)$.
 
 \subsubsection{Paying for the unknown distance}
 
-Suppose the total gradient on every set of vertices is small compared with the sum of the crossing weights~$a_e w_e$.
-We will shortly see that this bounds the inner product in~\eqref{eq:shift} by a small multiple of $\sum_e w_e|p_e-u_e|$.
-The derivative of~$Z$ already pays for the part with coefficient $w_e-1$.
-What pays for the remaining distance, even on an arc with $w_e=1$?
-
-For the version that reuses trees, add a small penalty for moving far from the initial price differences.
+If the total gradient of the penalized objective on every set is small relative to its crossing weight, summing over level sets bounds its inner product with $\vect P-\vect U$ by a small multiple of $\sum_e w_e|p_e-u_e|$.
+The derivative of $Z$ covers the part with coefficient $w_e-1$.
+To cover the remaining part, add a small penalty for moving far from the initial drops.
 Use the clipped quadratic $H(x)=x^2/2$ for $|x|\le1$ and $H(x)=|x|-1/2$ otherwise.
 Minimize
 \begin{equation}\label{eq:penalty}
@@ -97,33 +95,25 @@ In units of normalized drops the response is
 	At every point of the domain,
 	\[
 		\langle\vect r,\vect P-\vect U\rangle
-		\ge (1-\sigma)J(\vect P)-(\sigma+9\zeta)G
+		\ge (1-\sigma)J(\vect P)-(\sigma+5\zeta)G
 			+\zeta t\sum_e w_e|p_e-u_e| .
 	\]
 \end{lemma}
 \begin{proof}
-	As $|H'|\le1$ and $pH'(p/t)\ge |p|-t$, we have
+	Since $|H'|\le1$ and $pH'(p/t)\ge|p|-t$, we have
 	$H'(p/t)(p-u)\ge|p-u|-2|u|-t$.
-	The initial budget in~\eqref{eq:budget} and Cauchy--Schwarz give
-	\[
-		\norm{\vect q}_1^2\le G\sum_e(1-q_e)\le G(D+\norm{\vect q}_1),
-		\qquad \norm{\vect u}_1\le\norm{\vect q}_1\le4Dt.
-	\]
-	Thus the subtracted terms cost at most $9\zeta Dt^2=9\zeta G$.
+	The subtracted terms cost at most $\zeta t(2\norm{\vect q}_1+Dt)\le5\zeta G$ by~\eqref{eq:budget} and its consequence above.
 	Add the contribution of~$Z$ and use~\eqref{eq:shift} and $\zeta t\le1$.
 \end{proof}
 
-\paragraph{A second use of the level sets}
+\lesson{A second use of the level sets}
 Write $r(S)=\sum_{v\in S}r_v$.
 If $|r(S)|\le \zeta t\sum_{\delta(S)}a_e w_e$ for every~$S$, then
 \[
 	\langle\vect r,\vect P-\vect U\rangle\le\zeta t\sum_e w_e|p_e-u_e| .
 \]
-Indeed, sort the entries of $\vect P-\vect U$.
-Express the vector as a constant plus the indicators of its upper level sets weighted by the gaps between consecutive entries.
-The constant disappears because $\sum_v r_v=0$.
-An arc crosses exactly the gaps between its endpoint values.
-Its contribution on the right is therefore its weight times the absolute difference, as claimed.
+Apply the level-set calculation of \figref{levels} to $\vect P-\vect U$.
+The constant disappears since $\sum_v r_v=0$ and each arc contributes
+$a_e w_e|\col e\tran(\vect P-\vect U)|=w_e|p_e-u_e|$.
 Lemma~\ref{lem:distance} now implies $J(\vect P)<G/4$.
 This will be the stopping rule when the tree represents the intended weights exactly.
-

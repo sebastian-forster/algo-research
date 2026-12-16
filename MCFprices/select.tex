@@ -1,24 +1,30 @@
-\begin{algorithm2e}[htb]
+\begin{algorithm}[htb]
+	\small
 	\caption{Selecting a parallel cut tree}\label{alg:select}
-	In parallel construct $\lceil\log^2 m_0\rceil$ independent candidates with padding\;
-	Replace failed outputs by stars and normalize capacities by the original path sums\;
-	\ForEach{ordered pair $U,V$ and edge $i$ of $V$ in parallel}{
-		Mark in $U$ the root paths from the terminals of $S_i$\;
-		Use the two possible labels at marked nodes to compute $c_U^*(S_i)$\;
-	}
-	Return the first $U$ passing~\eqref{eq:compare} for all $i$ against a strict majority of $V$, or abort\;
-\end{algorithm2e}
+	\begin{algorithmic}[1]
+		\State In parallel construct $\lceil\log^2 m_0\rceil$ independent candidates with padding
+		\State Replace failed outputs by stars and normalize capacities by the original path sums
+		\For{each ordered pair $U,V$ and edge $i$ of $V$ in parallel}
+			\State Mark in $U$ the root paths from the terminals of $S_i$
+			\State Use the two possible labels at marked nodes to compute $c_U^*(S_i)$
+		\EndFor
+		\State Return the first $U$ passing~\eqref{eq:compare} for all $i$ against a strict majority of $V$, or abort
+	\end{algorithmic}
+\end{algorithm}
 
-\begin{algorithm2e}[htb]
+\begin{algorithm}[htb]
+	\small
 	\caption{From parallel scales to an exact answer}\label{alg:pram}
-	\Repeat{the certificate succeeds}{
-		Perturb the costs on the augmented graph and initialize at the midpoint\;
-		\For{$T=H^{-1},2H^{-1},\ldots,H^6$}{
-			Run \algref{wide} with \algref{select}, doubling the previous average prices after the first scale\;
-		}
-		Fix amounts near bounds and solve the remaining forest by subtree sums\;
-		Check integrality, feasibility and the strict gap in \secref{isolate}\;
-		Restart on a failed check, invalid operation or exhausted budget\;
-	}
-	Undo the augmentation or report infeasibility\;
-\end{algorithm2e}
+	\begin{algorithmic}[1]
+		\Repeat
+			\State Perturb the costs on the augmented graph and initialize at the midpoint
+			\For{$T=H^{-1},2H^{-1},\ldots,H^6$}
+				\State Run \algorithmref{wide} with \algorithmref{select}, doubling the previous average prices after the first scale
+			\EndFor
+			\State Fix amounts near bounds and solve the remaining forest by subtree sums
+			\State Check integrality, feasibility and the strict gap in \secref{isolate}
+			\State Restart on a failed check, invalid operation or exhausted budget
+		\Until{the certificate succeeds}
+		\State Undo the augmentation or report infeasibility
+	\end{algorithmic}
+\end{algorithm}

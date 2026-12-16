@@ -1,22 +1,20 @@
-\section{A deterministic \texorpdfstring{$\softO(n^2)$}{Õ(n²)} algorithm}\label{sec:dense}
+\section{A deterministic algorithm in nearly quadratic time}\label{sec:dense}
 
-To prove Theorem~\ref{thm:main}, we return to the sequential algorithm of \secref{scaling}.
-At the start of a refinement we have positive amounts on the split arcs.
-They tell us how sensitive each arc is to a price change.
-We keep these amounts as weights for the entire refinement.
-We will first use them to choose sets of vertices, then change the prices on these sets.
+In \secref{random} we used randomness to choose cuts and again to optimize with those cuts.
+We can remove the two uses independently.
+The interface is a family of cuts with two properties.
+The target price change has a representation of small total weight, and each arc crosses few cuts.
+The first property limits how far the optimizer needs to move.
+The second controls how much work it takes to inspect an arc.
 
-The two tasks have quite different costs.
-We give a deterministic construction of the sets in Theorem~\ref{thm:detlists}.
-On a graph with $k$ vertices and $M$ edges it takes $\softO(M+k^2)$ time for polynomially bounded weights.
-The split graph may have a vertex for every input arc.
-We will have to remove these vertices before invoking the construction.
+Theorem~\ref{thm:detlists} constructs such a family deterministically in $\softO(M+k^2)$ time on a graph with $k$ vertices and $M$ edges of polynomially bounded positive integer weight.
+Theorem~\ref{thm:fixedcoord} optimizes deterministically in nearly linear time given the family.
+On a dense input, applying these two theorems directly to the split graph could still take quartic time.
+The split introduced one vertex per arc, so even $k$ can be quadratic in~$n$.
 
-Theorem~\ref{thm:fixedcoord} gives a deterministic optimizer that takes nearly linear time once the sets are available.
-It can afford to keep every split vertex.
-Thus we will reinsert them between the two steps.
-\secref{lift} explains this operation and completes the proof.
-We give the two theorems separately so that a faster way of choosing the sets can be used without changing the optimization.
+Fortunately, only the construction of the cuts incurs the quadratic term.
+We will temporarily assign each private vertex to one of its two neighbors, construct the cuts on the resulting graph and recover the freedom to set each private price independently before optimizing.
+We first prove the two theorems and then show in \secref{lift} why it suffices to add a single cut per private vertex.
 
 \subsection{Cut tests and price changes}\label{sec:dense-quality}
 
@@ -31,7 +29,10 @@ A family of nonempty proper sets $S_i$ has \emph{quality} at most~$Q$ if every z
 Thus a short list of tests suffices to rule out a large imbalance on \emph{any} cut.
 This is the cut formulation of a congestion approximator.
 
-We will use the equivalent statement about prices from Wice~\cite[Appendix~A.2]{Wice26}.
+The optimizer needs a different guarantee.
+A coordinate change of size~$y_i$ will raise the prices in $S_i$ by $y_i/w(S_i)$.
+We need the sum of the absolute coordinate changes to be small.
+This is the equivalent statement about prices from Wice~\cite[Appendix~A.2]{Wice26}.
 Put $W_i=w(S_i)$.
 Every price vector~$\vt P$ can be written as
 \begin{equation}\label{eq:dense-rep}
@@ -41,10 +42,10 @@ Every price vector~$\vt P$ can be written as
 \end{equation}
 Indeed, by linear programming duality the minimum possible $\norm{\vt y}_1$ is the maximum of $\vt z\tran\vt P$ over zero-sum vectors passing the tests.
 The unrestricted constant enforces zero sum and the two signs of each coordinate give the two inequalities of its test.
-For the families below, feasibility also follows directly from the singleton sets.
-To bound the maximum, sort the prices and express $\vt P$ as its minimum plus the indicators of its upper level sets weighted by consecutive price gaps.
-On each level set~$S$ the pairing is at most~$Qw(S)$.
-An edge contributes over gaps of total length $|P_u-P_v|$, proving~\eqref{eq:dense-rep}.
+For the families below, the singleton sets already ensure feasibility.
+Apply the level-set calculation of \figref{levels} to $\vt P$.
+Each upper level set contributes at most $Q$ times its cut weight times the gap to the preceding level.
+Summing gives~\eqref{eq:dense-rep}.
 Conversely, pair the representation of $\ind_S$ with a vector passing the tests.
 This gives $|z(S)|\le Qw(S)$.
 
@@ -54,27 +55,31 @@ This gives $|z(S)|\le Qw(S)$.
 
 \subsection{Reinserting the private vertices}\label{sec:lift}
 
-We now give the actual call to the optimizer in \algref{outer}.
+To apply the optimizer we need a column for each price coordinate, including those that let us change private prices independently.
+We will construct the expensive part of the list on just the original vertices and the center of the star.
 At scale~$T$ let $\vt P_0$ be the starting prices, $a_e=X_e(\vt P_0)$ the split amounts and $G=Dt^2$ the error bound.
 We use $T$ again for the cost multiplier, independently of the iteration counts in the two subroutines.
 Let $\widehat a_e$ be the smallest power of two at least~$a_e$.
 Ignore directions for the construction of the cuts.
 
-\begin{algorithm2e}[tb]
+\begin{algorithm}[tb]
+	\small
 	\caption{Deterministic $\Refine(T,\vt P_0,G)$}\label{alg:dense}
-	Compute $t=\sqrt{G/D}$ and the weights $\widehat a_e$ as above\;
-	\For{each private vertex $p$}{
-		Choose the endpoint $h(p)$ of its heavier rounded edge as its host, breaking ties by vertex order\;
-		Contract $p$ to $h(p)$ and retain the other edge with its rounded weight\;
-	}
-	Scale the host graph by a common power of two to give integral weights\;
-	Construct the tests of Theorem~\ref{thm:detlists} on the host graph\;
-	Include each $p$ in all its host's tests and add the singleton $\{p\}$\;
-	Compute $W_i$ on the split graph with weights $\widehat a$ in their original units\;
-	Form $\MM,\vt b$ as in \secref{detopt}, using the exact $a_e$ in $\MM$\;
-	Apply Theorem~\ref{thm:fixedcoord} with $R=4(Q+2)$ and $s=2\ell+1$\;
-	\Return $\vt P_0+\sum_i(\bar x_i/W_i)\ind_{S_i}$\;
-\end{algorithm2e}
+	\begin{algorithmic}[1]
+		\State Compute $t=\sqrt{G/D}$ and the weights $\widehat a_e$ as above
+		\For{each private vertex $p$}
+			\State Choose the endpoint $h(p)$ of its heavier rounded edge as its host, breaking ties by vertex order
+			\State Contract $p$ to $h(p)$ and retain the other edge with its rounded weight
+		\EndFor
+		\State Scale the host graph by a common power of two to give integral weights
+		\State Construct the tests of Theorem~\ref{thm:detlists} on the host graph
+		\State Include each $p$ in all its host's tests and add the singleton $\{p\}$
+		\State Compute $W_i$ on the split graph with weights $\widehat a$ in their original units
+		\State Form $\MM,\vt b$ as in \secref{detopt}, using the exact $a_e$ in $\MM$
+		\State Apply Theorem~\ref{thm:fixedcoord} with $R=4(Q+2)$ and $s=2\ell+1$
+		\State \Return $\vt P_0+\sum_i(\bar x_i/W_i)\ind_{S_i}$
+	\end{algorithmic}
+\end{algorithm}
 
 Use the star even if the midpoint is already feasible.
 The host graph is then connected and has $n+1$ vertices.
@@ -82,7 +87,7 @@ Several private vertices may give the same host edge.
 Their weights add and the original labels let us recover their separate incidences.
 We adapt Wice's assignment of subdivision vertices to hosts~\cite[Appendix~B.6, p.~53]{Wice26} to unequal weights for the following quantitative reason.
 
-\paragraph{The cost of a private correction}
+\lesson{The cost of a private correction}
 For any prices on the split graph, first represent their restriction to the hosts.
 If a private vertex~$p$ joins $u=h(p)$ and $v$, the host edge contributes
 \[
@@ -102,32 +107,18 @@ Summing shows that $Q+2$ suffices for the split graph.
 
 \begin{figure}[htb]
 	\centering
-	\begin{tikzpicture}[drawing]
-		\draw[room,dashed,rounded corners=6pt] (-.68,-.52) rectangle (3.68,.52);
-		\node[room,above] at (1.5,.52) {host group};
-		\foreach \x/\v/\d in {0/u/3,3/p/-2,6/v/-1}{
-			\node[site] (\v) at (\x,0) {$\v$};
-			\node[below,text=change] at (\x,-.55) {$\d$};
-		}
-		\draw[arcflow] (p)--node[above] {$1$}(u);
-		\draw[arcflow] (p)--node[above] {$1$}(v);
-	\end{tikzpicture}
+	\includegraphics[page=3,alt={The path from u through p to v has two unit edges. Assigning p to u hides a cut of weight one and demand three.}]{diagrams.pdf}
 	\caption{The additive two is necessary for this choice of sets.
 		The two rounded weights are one and $p$ is assigned to~$u$.
 		The demands below the vertices pass the tests $\{u,p\},\{v\},\{p\}$, whereas $\{u\}$ has demand three and cut weight one.}
 	\label{fig:host}
 \end{figure}
 
-\paragraph{The unknown comparison point}
+\lesson{The unknown comparison point}
 Write $\Delta=\vt Y-\vt P_0$ for the unknown target change and set $q_e=a_e\col e\tran\Delta$.
-By~\eqref{eq:response}, $X_e(\vt Y)=a_e/(1-q_e)$.
-In particular $q_e<1$.
-The error promise and Cauchy--Schwarz give
-\[
-	\sum_e\frac{q_e^2}{1-q_e}=J(\vt P_0)\le G,
-	\qquad \norm{\vt q}_1^2\le G\sum_e(1-q_e)\le Dt^2(D+\norm{\vt q}_1).
-\]
-Since $t\le1$, we obtain $\norm{\vt q}_1\le 2Dt$.
+These are exactly the target drops of \secref{descent}.
+By~\eqref{eq:budget} and the estimate following it,
+$\sum_e q_e^2/(1-q_e)\le G$ and $\norm{\vt q}_1\le 2Dt$.
 The rounded variation of $\Delta$ is at most $2\norm{\vt q}_1$.
 Thus there is a vector $\vt v_*$ of norm $\norm{\vt v_*}_1\le4(Q+2)Dt$ representing $\Delta$ up to a constant in the lifted coordinates.
 It satisfies $\MM\vt v_*=\vt q$.
@@ -146,8 +137,12 @@ Theorem~\ref{thm:fixedcoord} proves the required factor-four reduction.
 
 \subsection{The cost of all refinements}\label{sec:dense-bits}
 
+The list construction already has a bit bound.
+The remaining issue is that each call returns rational prices that become inputs to the next call.
+A common denominator for the coordinate increments within one call will suffice to control the growth across calls.
+
 \begin{proof}[Proof of Theorem~\ref{thm:main}]
-	Use \algref{outer} with \algref{dense}.
+	Use \algorithmref{outer} with \algorithmref{dense}.
 	For the bit count put $\mathcal B=L+\lceil\log_2(2+D)\rceil$ and call the outer power of two~$N_0$, to distinguish it from the local parameter~$N$ of Theorem~\ref{thm:fixedcoord}.
 	Use the least eligible~$N_0$.
 	The augmented data have $O(\mathcal B)$ bits, so $\log N_0=O(\mathcal B)$.
@@ -158,7 +153,7 @@ Theorem~\ref{thm:fixedcoord} proves the required factor-four reduction.
 
 	There are $q_0$ edges on the hosts before aggregation.
 	Scaling by $2^g$ gives total integer weight $2^{O(\mathcal B)}$.
-	Theorem~\ref{thm:detlists} costs $(m+n^2)\operatorname{poly}(\mathcal B)$ bit operations per call, with $\ell=O(\mathcal B)$ and $Q=O(\mathcal B^{10})$.
+	Theorem~\ref{thm:detlists} costs $(m+n^2)\operatorname{poly}(\mathcal B)$ bit operations per call, with $\ell=O(\mathcal B)$ and $Q=O(\mathcal B^8)$.
 	The parameters $s,R,c/D$ of Theorem~\ref{thm:fixedcoord} are polynomial in~$\mathcal B$.
 	The scale $t$ is a power of two and $1/t<64D^{3/2}$ at every call.
 	Consequently $\log N=O(\log D+\log(2+\mathcal B))$.
@@ -188,9 +183,51 @@ Theorem~\ref{thm:fixedcoord} proves the required factor-four reduction.
 	Since $m<n^2$, the asserted bounds follow.
 \end{proof}
 
-\paragraph{Randomness confined to the choice of sets}
+\lesson{Randomness confined to the choice of sets}
 For polynomial input magnitudes, apply Wice's Lemma~\ref{lem:coords} directly to the split graph with rounded weights, keeping $W_i$ in the original rounded units.
 Use $R=4A_{\rm rnd}$ and run the deterministic optimizer.
 As in \secref{random}, cap the work and list sizes, restart on a failed domain or certificate check and use fresh coins.
 A union bound over the calls gives success probability at least $1/2$ per attempt.
 This recovers expected $\softO(m+n)$ time with randomness only in the construction of the cuts.
+
+\subsection{Recognizing bounds that are tight in every optimum}\label{sec:split-status}
+
+The last rounding step chooses one integral optimum.
+Just before rounding, the trial amounts tell us something about \emph{all} optima.
+For example, an arc carrying a tiny positive amount at the end of the computation may have to be empty in every optimum.
+The following test makes this precise.
+
+\begin{lemma}\label{lem:split-status}
+	Let $q=2q_0$ be the number of split arcs and let $\vect X$ be their final trial amounts.
+	For each split arc $i$,
+	\[
+		X_i<1/(4q)
+		\quad\Longleftrightarrow\quad
+		v_i=0\text{ for every optimal split flow }\vect v.
+	\]
+\end{lemma}
+\begin{proof}
+	The last multiplier is $T=N^2>16q^2$.
+	The grid and tree estimates of \secref{repair} give $\vect X/2\le\vect z'\le2\vect X$ for the repaired flow before rounding.
+	By~\eqref{eq:gap}, for every optimum $\vect v$,
+	\[
+		\sum_i v_i/X_i\le\sum_i z'_i/X_i\le 2q,\qquad
+		\vect c\tran\vect z'-\OPT\le 2q/T.
+	\]
+	If $v_i$ can be positive, maximizing that coordinate over the optimal face gives an integral optimum with $v_i\ge1$.
+	Hence $X_i\ge1/(2q)$.
+
+	Now suppose every optimum has $v_i=0$.
+	Impose the additional bounds $\lfloor z'_j\rfloor\le z_j\le\lceil z'_j\rceil$ on every coordinate~$j$.
+	By integrality of this flow polytope, $\vect z'$ is a convex combination of integral flows in the resulting box.
+	Each suboptimal integral flow costs at least one unit more than the optimum.
+	The total coefficient on such flows is therefore at most $2q/T<1$.
+	In particular the box contains an optimum.
+	Its $i$th interval contains zero and ends at most at one.
+	Consequently $z'_i\le2q/T$ and $X_i\le4q/T<1/(4q)$.
+\end{proof}
+
+Once the star has certified feasibility, its arcs carry zero flow throughout the optimal face by integrality and the choice of their cost.
+Test the two coordinates of each original arc, one for its flow and the other for its unused capacity.
+A single scan thus identifies all the universally tight box bounds.
+In a randomized implementation we also check the lower bound $\vect z'\ge\vect X/2$ before relying on this test.

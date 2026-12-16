@@ -1,0 +1,222 @@
+\section{Prices for the entire optimal face}\label{sec:optface}
+
+We have seen five ways to find an optimal flow.
+We now use each of them to learn something about \emph{all} optimal flows.
+Consider the assignment problem from the introduction.
+An optimal assignment tells us which worker takes each job.
+It leaves open whether another optimal assignment could give a particular job to a different worker.
+
+We can answer all such questions at once using prices.
+Recall from \secref{identity} that a positive reduced cost forces an arc to be empty at optimality if the prices certify the optimum exactly.
+The converse can fail.
+For instance, on a directed cycle of total cost one with zero demands and unit capacities, the unique optimum is zero.
+If just one arc has cost one and the other costs vanish, zero prices certify optimality but identify only one of the forced zeros.
+
+Corollary~\ref{cor:optface} supplies prices for which the converse holds on every arc of positive capacity.
+A positive reduced cost identifies exactly the arcs that are always empty, and a negative one identifies exactly the arcs that are always full.
+These prices and any flow in the relative interior give \emph{strict complementarity}.
+Every box constraint either has positive slack or has a strictly positive dual multiplier.
+An interior amount can still be fixed by the balance equations, for example on a bridge.
+The signs of the reduced costs tell us which \emph{bounds} are tight throughout the face.
+
+The reduction uses one further call to the algorithm in the model at hand.
+We give a small reward for each arc that carries a positive amount strictly below its capacity.
+By scaling the instance we can afford to collect all attainable rewards simultaneously, while preserving the original objective.
+The main point is that the prices of this second instance certify exactly which rewards were attainable.
+
+\subsection{Rewarding slack at both ends}\label{sec:tiers}
+
+First run the original algorithm and retain an integral optimum, or report infeasibility.
+Set aside arcs of capacity zero, on which both bounds are always tight.
+If no arc remains, return zero flow and zero prices.
+Every other arc has two nonnegative slacks, its amount and its unused capacity.
+We would like as many of these slacks as possible to be positive.
+Mehdiloozad et al.~\cite[Theorems~3.1 and~3.2 of the preprint]{MehdiloozadTAA18} use contributions capped at one to maximize support in a convex set.
+For flows, integrality lets us prescribe the scaling in advance and implement the reward by three ordinary arcs.
+
+Take $W=n+1$ and let $K$ be the least power of two at least $4n^2$.
+Multiply the demands by~$K$.
+Replace each arc~$e$ by the three parallel arcs of \figref{tiers}.
+Write $y_e$ for their total amount.
+For a prescribed total, the cheapest allocation uses the arcs in increasing order of cost.
+For an integral total its cost is exactly
+\begin{equation}\label{eq:tier-cost}
+	Wc_e y_e-\ind[0<y_e<Ku_e].
+\end{equation}
+In particular the first and last units have different costs even when $u_e=1$.
+
+\begin{figure}[htb]
+	\centering
+	\includegraphics[page=20,alt={Three arcs from u to v have capacities one, K times the old capacity minus two, and one. Their unit costs are one below the baseline, at the baseline, and one above. The extra cost falls from zero to minus one on the first unit, stays there until the last unit and rises back to zero.}]{diagrams.pdf}
+	\caption{Each label gives capacity and unit cost.
+		The first unit sent earns a reward of one, which the last unit sent gives back.
+		Thus every strictly interior integral total earns the same reward.}
+	\label{fig:tiers}
+\end{figure}
+
+\begin{lemma}\label{lem:tier-face}
+	For every integral optimum of the three-arc instance, $\vect y/K$ lies in the relative interior of the original optimal face.
+	Moreover, some integral optimum of the three-arc instance satisfies $2\le y_e\le Ku_e-2$ on every arc for which neither bound is universally tight.
+\end{lemma}
+\begin{proof}
+	First ignore the rewards.
+	The feasible totals are exactly the original feasible flows multiplied by~$K$.
+	If $\vect y$ were suboptimal for the original costs on this scaled network, its residual graph would have a simple negative cycle.
+	Indeed, the difference to a cheaper flow decomposes into residual cycles.
+	Augmenting one unit is possible by integrality and saves at least $W$ in the linear part of~\eqref{eq:tier-cost}.
+	It loses at most $n$ rewards, a contradiction.
+
+	Among the remaining choices the algorithm maximizes the number of strictly interior totals.
+	For each bound admitting slack in some optimum, choose an integral optimum with slack at least one.
+	Such a witness exists by maximizing the slack on the optimal face.
+	Take two copies of each witness and pad the list to $K$ with arbitrary integral optima.
+	This is possible since there are at most $2m$ bounds.
+
+	The sum of these flows has the scaled demands.
+	It is optimal for the linear part and has slack at least two at every bound that can be slack.
+	With cheapest allocations it therefore earns every attainable reward simultaneously.
+	This proves the second assertion.
+	Every integral optimum must earn all the same rewards, so after division by $K$ it satisfies strictly every bound that can be slack on the optimal face.
+	This characterizes relative interior since the only inequalities are the box constraints.
+\end{proof}
+
+\lesson{Why two copies of each witness suffice}
+Let $\vect p$ be any optimal price vector for the three-arc instance, and set $\vect\pi=\vect p/W$.
+For arc $e=uv$ put $s_e=c_e-(\pi_v-\pi_u)$.
+The three reduced costs are $Ws_e-1$, $Ws_e$ and $Ws_e+1$.
+If the original arc is universally empty, the first arc is empty, so $Ws_e-1\ge0$.
+If it is universally full, the last arc is full, so $Ws_e+1\le0$.
+Otherwise the optimum supplied by the second assertion of Lemma~\ref{lem:tier-face} uses the middle arc strictly between its bounds.
+Hence $Ws_e=0$.
+This conclusion holds even if the algorithm found a different optimum.
+Indeed, for any primal and dual optima every summand of~\eqref{eq:common} vanishes.
+
+\subsection{Getting exact prices from a gap below one}\label{sec:strict-round}
+
+Most of our algorithms already produce prices that certify the integral answer by a gap below one.
+We show how to turn such prices into exact integer prices.
+A useful feature in the two-party setting is that the choice of rounding depends only on the prices.
+
+\begin{lemma}\label{lem:dual-shift}
+	Consider an instance on at most $s$ vertices with integral costs, demands and capacities.
+	Multiply all costs by $A=s+1$.
+	Given an integral feasible flow and prices certifying a gap below one for these multiplied costs, divide the prices by $A$ to obtain $\vect h$.
+	Choose $\theta$ at the midpoint of a longest circular interval between consecutive distinct breakpoints $-h_v\bmod 1$, using the whole circle for a single breakpoint.
+	Then $\lfloor\vect h+\theta\onesvec\rfloor$ is an optimal integer price vector for the unmultiplied costs.
+\end{lemma}
+\begin{proof}
+	Each residual arc has positive integral residual capacity.
+	By~\eqref{eq:common} its reduced cost at $\vect h$ is greater than $-1/A$.
+	Here the cost on a backward arc is the negative of its forward cost.
+
+	We adapt the common shift of Liu, Liu and Yang~\cite[Algorithm~5]{LiuLY26}.
+	The longest gap has length at least $1/s$.
+	At its midpoint every shifted price has fractional part in $[1/(2s),1-1/(2s)]$.
+	Flooring can therefore decrease any reduced cost by at most $1-1/s$.
+	Each rounded residual cost is an integer greater than $-1/(s+1)-(1-1/s)>-1$.
+	Thus every residual inequality holds, which certifies optimality.
+\end{proof}
+
+\begin{algorithm}[htb]
+	\small
+	\caption{Recover the optimal face after finding an integral optimum}\label{alg:face}
+	\begin{algorithmic}[1]
+		\State Set aside zero capacities and choose $K,W$ as in \secref{tiers}
+		\State Build the three arcs per original arc and multiply demands by $K$
+		\State Build the simple graph below and choose its vertex bound $s$
+		\If{running in Broadcast CONGEST}
+			\State Solve with the stated costs and compute integer residual distances
+			\State Use these distances as prices
+		\Else
+			\State Multiply costs by $s+1$
+			\State Solve and obtain prices certifying a gap below one
+			\State Round the divided prices by Lemma~\ref{lem:dual-shift}
+		\EndIf
+		\State Restrict prices to original vertices and divide by $W$
+		\State Sum the three amounts per original arc and divide by $K$
+		\State \Return these prices and amounts, restoring zero-capacity arcs with zero flow
+	\end{algorithmic}
+\end{algorithm}
+
+\subsection{Implementation in the five settings}\label{sec:face-models}
+
+\lesson{Simple graphs}
+For each tail $u$ make up to three copies $u_j$, one for each of the three positions in the replacement.
+Route arc $j$ of $uv$ from $u_j$ to $v$ and add a zero-cost connector $u\to u_j$.
+Give the connector capacity greater than the sum of all scaled capacities, for example $1+Kn^2\max_e u_e$.
+Each copy has demand zero.
+This uses at most $4n$ vertices and $3m+3n$ arcs.
+On a plane graph instead subdivide each replacement arc separately, using a distinct intermediate vertex and the same type of connector.
+The three paths fit in a narrow strip along the original edge.
+This preserves planarity with at most $n+3m=O(n)$ vertices.
+Use the respective vertex bounds for~$s$.
+
+Flows project by discarding the connectors and lift uniquely by balance.
+Prices restrict to the original vertices.
+Indeed, every available forward traversal of a replacement arc can use its unsaturated connector, and every available reverse traversal can reverse a positive connector flow.
+Adding the residual inequalities along the path gives exactly the desired inequality between its endpoints.
+Thus the prices used in \secref{tiers} are optimal.
+Only the three replacement arcs contribute to $y_e$.
+
+\lesson{Sequential computation}
+Use the final prices in \secref{repair} divided by $T$.
+Eliminating a private split vertex can only improve the lower bound.
+Indeed its contribution is bounded by the minimum cost of distributing its supply between the two outgoing arcs at the remaining prices.
+The latter is exactly the independent arc minimum in \secref{identity}.
+Discard the unused star arcs as well, since their gap contributions are nonnegative.
+This gives the required certificate on the expanded instance.
+The prices of \secref{dense-bits} have polynomial bit length in $L+\log(2+n)$ individually.
+Sorting their fractional parts and computing the midpoint of one gap use only comparisons and arithmetic on a constant number of prices at a time.
+The total bit bound remains $n^2\operatorname{poly}(L+\log(2+n))$.
+
+\lesson{Parallel computation}
+In \secref{wide} start with the average prices divided by the final multiplier $T$.
+We must also undo isolation.
+Write the perturbed costs of \secref{isolate} as $B\vect c^0+\vect q$ with $B=1+R_0\sum_e u_e$ and $0\le q_e\le R_0$.
+Divide the prices by $B$.
+For a fixed feasible flow, changing a unit cost by $q_e$ changes the corresponding loss in~\eqref{eq:common} by at most $u_e q_e$.
+The resulting gap for $\vect c^0$ is at most
+\[
+	\frac{\text{perturbed gap}+\sum_e u_eq_e}{B}<1 .
+\]
+This precedes the division by $A$ in Lemma~\ref{lem:dual-shift}.
+For the planar algorithm the gap check in \secref{pl-planar} already suffices.
+Discard the unused artificial arcs in both cases.
+
+For the arithmetic algorithm first subtract the hub price.
+The unused star arcs in both directions and the gap below one bound all resulting magnitudes polynomially.
+Thus even with arithmetic and comparisons alone we can find floors by binary search in logarithmic depth.
+For the planar algorithm the final prices are available with the precision of \secref{pl-planar}.
+Sorting and parallel reduction then suffice in both cases, with nearly linear work and polylogarithmic depth.
+Use $n$ after the isolated-vertex scan of \secref{results}, before setting aside zero capacities.
+Keep the original zero-capacity arcs as inert records in the expanded input through the second solver's initial scan.
+Thus even with very few positive capacities the input magnitudes and success probabilities refer to graphs of comparable size.
+Restore initially isolated vertices with price zero.
+
+\lesson{Two-party communication}
+The parties can exchange the presence of outgoing arcs at each vertex and their capacity maxima in $O(n\log n)$ bits.
+Assign the connectors to one party and the other arcs to their original owners.
+The scaled demands are public and each copy has demand zero.
+The last prices of \secref{two} are public as well.
+Dividing by $T$ gives a gap of at most $1/4$ even after the final rounding, which never raises the cost.
+Remove the unused star arcs and apply Lemma~\ref{lem:dual-shift} locally with identical tie breaking.
+Each owner can read the bound status of every private arc using only its data and the common prices.
+The extra local computation is polynomial.
+
+\lesson{Broadcast CONGEST}
+Every vertex simulates its own copies, broadcasting their messages in separate rounds at constant overhead.
+A tree aggregation supplies the maximum capacity.
+Instead of rounding prices, initialize all vertex labels to zero and perform $s-1$ synchronous shortest-path relaxations on the residual graph of the expanded optimum, using the unmultiplied costs.
+There is no negative cycle.
+The labels become shortest distances from an implicit source with a zero-cost arc to every vertex.
+These integer distances satisfy every residual inequality and are optimal prices.
+Each simulated vertex broadcasts just one distance per round.
+In a final broadcast each original vertex sends its price to its neighbors so that both ends can determine the status of each incident arc.
+The distances and all transformed input numbers have $O(\log n)$ bits for polynomially bounded data.
+
+The expansion preserves the asymptotic bounds in all five settings, including the high-probability guarantees by a union bound over the two calls.
+This proves Corollary~\ref{cor:optface}.
+
+In the assignment problem the arcs between workers and jobs have capacity one.
+A negative reduced cost marks a compulsory assignment and a positive reduced cost rules one out.
+If the reduced cost is zero, some optimal assignment uses the pair and some optimal assignment avoids it, by integrality of the optimal face.

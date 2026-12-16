@@ -1,0 +1,177 @@
+\Needspace{12\baselineskip}
+\section{A sufficient guarantee in the cut-matching game}\label{sec:cutgame}
+
+The only quadratic step in \secref{dense} is the construction of the cuts.
+We reduce this step to the ordinary, unweighted cut-matching game of Khandekar, Rao, and Vazirani~\cite{KRV09}.
+
+Start with an even number $K$ of vertices and no edges.
+In each round the cut player proposes a bisection and an adversary adds any perfect matching across it.
+The cut player wants the resulting multigraph to have large \emph{edge expansion}, the minimum number of crossing edges per vertex on the smaller side of a nontrivial cut.
+
+\begin{theorem}\label{thm:cutgame}
+	Suppose a deterministic cut player guarantees expansion $1/\poly(\log K)$ within $\poly(\log K)$ rounds using $\softO(K)$ bit operations in total.
+	Then a deterministic algorithm finds an integral minimum-cost flow or reports infeasibility in
+	$(m+n)\poly(L+\log(2+n))$ bit operations in the setting of Theorem~\ref{thm:main}.
+\end{theorem}
+
+Chuzhoy~\cite[Theorems~2.6 and~3.6 in the preprint]{Chuzhoy23} gives a deterministic cut player with inverse-polylogarithmic expansion and almost-linear running time for a variant of the game.
+The time requirement in Theorem~\ref{thm:cutgame} allows only a polylogarithmic overhead.
+We explain why even a player that insists on perfect matchings suffices.
+We give vertices of high weight several representatives and try to route a matching between the two sides.
+A large shortfall lets us split the graph and start over on smaller pieces.
+A small shortfall lets us complete the matching artificially and remove the effect of the artificial edges at the end.
+
+\lesson{The part of the construction we replace}
+Use the graph $H$, parameters $k,M,W,b$ and crossing degrees $d$ of \secref{detgame}.
+We use Wice's approximate flows and pruning~\cite[Appendix~B, version~1]{Wice26} in place of the exact flows of that section.
+Our only change to Wice's construction, apart from parameters and terminal capacities, is to replace the random projections and mixing argument of Appendix~B.4.
+
+In one transition we must partition $V$ into candidates $A$ and mark some vertices as live.
+Write $d^+$ for $d$ restricted to the live vertices, extended by zero.
+For an upper bound $T$ on the number of matching rounds set $\sigma=2^{22}T$.
+The three guarantees we need are
+\begin{align}
+	\frac12\sum_A w(A)&\le T d(V)/\sigma,\qquad
+	d(V)-d^+(V)\le 16T d(V)/\sigma,\label{eq:game-loss}\\
+	\sum_A\min\{d^+(A\cap X),d^+(A\setminus X)\}
+	&\le \Lambda T\sigma w(X) \qquad(X\subseteq V),\label{eq:game-mix}
+\end{align}
+where $\Lambda$ and $T$ are polynomial in~$b$.
+The first two bounds limit the new boundary and the mass left for pruning.
+The third is Wice's inequality~(37) with a different factor.
+It lets us certify all cuts at once by counting the matched pairs that cross them.
+
+\lesson{Representing the weights}
+Start with the candidate $V$ in a nonfinal transition, so $d(V)>0$.
+Whenever we start a game in a candidate $A$ of mass $D_A=d(A)>0$, put $s_A=|A|+|E(H[A])|$.
+For a small inverse power of two $\tau$ specified below, choose the largest power of two
+\[
+	\rho\le \frac{\tau D_A}{16s_A}.
+\]
+Give each $v\in A$ exactly $\lfloor d(v)/\rho\rfloor$ tokens, discarding one token if necessary to make the total $K$ even.
+Thus $0\le D_A-K\rho\le\tau D_A/8$ and $K\le32s_A/\tau$.
+Run the cut player on these tokens.
+
+Let $r$ bound the rounds of any one game and let $\lambda\le1/2$ be a lower bound on its guaranteed expansion.
+Put $\theta=\lambda/r$.
+Choose the parameters so that
+\[
+	6r\tau\le 2^{-26}\theta/r,\qquad
+	T=\lceil 4rb/\tau\rceil_2,\qquad
+	\Lambda=12r/\theta.
+\]
+We may take $r,1/\lambda,1/\tau$ to be powers of two polynomial in~$b$.
+Indeed, for $\tau=2^{-\lceil C\log_2 b\rceil}$ we have $\log K=O((1+C)b)$, so a sufficiently large constant $C$ works for the given player.
+
+\lesson{Routing one round}
+For each token on the first side add capacity $\rho$ from a common source to its host.
+For each token on the other side add the same capacity from its host to a common sink.
+Combine parallel terminal arcs.
+Within candidates give every edge capacity $\sigma$ times its original weight.
+Hosts may appear on both sides, in which case a pair can be matched locally.
+Finished candidates have no terminal arcs.
+
+\begin{algorithm}[tb]
+	\small
+	\caption{Obtaining candidates and live vertices for one transition}\label{alg:cutgame}
+	\begin{algorithmic}[1]
+		\State Start one game on $V$
+		\While{some game is active}
+			\State Obtain the next bisection in each active game
+			\State Compute one approximate flow and cut for all games together
+			\For{each active candidate $A$ with flow value $f_A$ and gap $g_A$}
+				\If{$g_A>\tau D_A$}
+					\State Finish $A$ with no live vertices
+				\ElsIf{$f_A<K\rho/2-2\tau D_A$}
+					\State Split $A$ at the cut and start a fresh game in each child
+				\Else
+					\State Round path amounts down in units of $\rho$
+					\State Match the remaining tokens arbitrarily across the bisection
+					\State Give this matching to the cut player
+					\If{the game has ended}
+						\State Extract an expander from routed pairs and mark live hosts
+						\State Finish $A$
+					\EndIf
+				\EndIf
+			\EndFor
+		\EndWhile
+	\end{algorithmic}
+\end{algorithm}
+
+In \algorithmref{cutgame} we use Wice's Appendix~B.3 with gap parameter $\gamma=\tau/\sigma$.
+It gives feasible routed amounts and a cut.
+Let $f_A$ be the value routed in $A$ and $g_A$ the contribution of $A$ to the cut capacity minus $f_A$.
+Then $g_A\ge0$ and $\sum_A g_A\le\gamma d(V)$.
+Two bounds make this application possible.
+First, the total terminal capacity at each $v$ is at most $d(v)$.
+Each test $S$ of the prefix ending at the \emph{current} partition lies in one current block, so $d(S)\le w(S)$.
+An earlier prefix need not give this inequality.
+This is why the current prefix suffices to correct the flow residuals in Wice's Appendix~B.2.
+
+Second, capacity between candidates must stay below $d(V)$.
+Initially it is zero.
+In any round $\sum_A(f_A+g_A)\le(1/2+\gamma)d(V)\le d(V)$ because the source arcs use half of the token weight.
+Every newly separated edge pays $\sigma$ times its weight in this sum.
+By induction the capacity between candidates stays at most $Td(V)/\sigma$, proving the first bound of~\eqref{eq:game-loss}.
+
+\lesson{Splitting a candidate}
+If the second branch of \algorithmref{cutgame} applies, the local cut costs less than $K\rho/2-\tau D_A$.
+The terminal arcs alone would cost $K\rho/2$ if all hosts lay on the same side.
+Moving hosts of total mass $x$ can save at most~$x$.
+Starting from either side shows that each child has mass at least $\tau D_A$.
+Thus every split reduces the mass along a branch by a factor at most $1-\tau$.
+Since positive masses are integral and $d(V)\le2W$, even allowing $r$ rounds before every split, all games finish within~$T$ rounds.
+
+
+\lesson{Completing a matching}
+In the last branch, use the path endpoint records of Wice's Appendix~B.3.
+Each retained path exhausts an arc internal to $A$ or a terminal arc of~$A$ in the decomposition, so there are at most $3s_A$ such records.
+Rounding down loses at most $3s_A\rho$.
+Assign distinct tokens at each end of the resulting pairs, which is possible by the terminal capacities.
+The number of artificial pairs in one round is at most
+\[
+	(2\tau D_A+3s_A\rho)/\rho\le 6\tau K .
+\]
+
+At the end of a successful game merge repeated edges, preferring a routed copy.
+The resulting simple graph has maximum degree at most $r$ and expansion at least $\theta$, since an edge had at most $r$ copies.
+At most $h=6r\tau K\le\theta K/(32r)$ artificial edges remain.
+Apply the deterministic expander extraction lemma of Chuzhoy et al.~\cite[Lemma~2.9]{ChuzhoyGLNPS20}, based on the pruning algorithm of Saranurak and Wang~\cite{SaranurakW19}.
+Use the identity embedding of this simple graph into the routed edges augmented by the artificial edges.
+In $\softO(Kr^2/\theta)$ time we obtain a subgraph on at least $K-4h/\theta$ tokens using only routed edges, of expansion at least $\theta/(6r)$.
+
+Keep $v$ live if its retained tokens have total weight at least $d(v)/2$.
+Every host we discard has lost more than half of its mass to rounding or extraction.
+Hence the mass lost in this candidate is at most
+\[
+	2(D_A-K\rho+4h\rho/\theta)\le 2^{-22}D_A.
+\]
+Successful final candidates are disjoint.
+Candidates finished because of a large gap lose at most $\gamma d(V)/\tau$ per round in total.
+Together these bounds imply the second inequality of~\eqref{eq:game-loss}.
+
+For any cut $X$ of the hosts, the smaller live mass in a successful candidate is at most $2\rho$ times the smaller number of retained tokens.
+By expansion this is at most $\Lambda\rho$ times the number of retained pairs crossing~$X$.
+Each such pair used $\rho$ units of flow across the cut in some round.
+In a given round all paths together use at most $\sigma w(X)$ across it.
+Summing gives~\eqref{eq:game-mix}.
+
+\lesson{Completing the reduction}
+Use Wice's Appendices~B.5--B.7 with
+$\alpha=8\Lambda T\sigma+8$ and $q=\lceil64b^2(1+\alpha)\rceil_2$.
+In the pruning argument the lost mass is now bounded by $16Td(V)/\sigma$ throughout.
+The smaller parameter $\gamma=\tau/\sigma$ controls the flow error alone.
+Write $d=d_i$ at transition~$i$.
+Within every good block the new degrees $d_{i+1}(v)$ can be sent to receivers of capacities $d_i(v)/4$ at congestion two.
+We therefore use the prefix argument of Wice's Appendices~B.1 and~B.2.
+In Appendix~B.6, \eqref{eq:game-loss} bounds the initial boundary in the pruning graph by $34Td(V)/\sigma$.
+Transferring the live mass bound~\eqref{eq:game-mix} to the good blocks costs a factor $5/4$ and an additive $2w(X)$, covered by~$\alpha$.
+Thus the same induction halves the crossing degree sum at each transition and yields a laminar family of quality $q$ with $O(b)$ memberships per vertex.
+
+In each round the active candidates are disjoint, so their token counts sum to $O((k+M)/\tau)$.
+The cut players and the extractions therefore use $(k+M)b^{O(1)}$ bit operations in total.
+The simple token graph has conductance at least $\theta/r$.
+With this parameter the supplies and capacities in the pruning algorithm are integers of $O(\log K+\log(r/\theta))$ bits~\cite[Appendix~A.4]{SaranurakW19}.
+Wice's bit count in Appendix~B.7 remains polynomial in~$b$ per operation since $T,\sigma,1/\gamma,q$ are polynomial in~$b$ and all terminal capacities are dyadic with $O(b)$ bits.
+This gives the same total bound for the list construction, including scanning endpoint memberships to record edge crossings.
+Using these lists in \algorithmref{dense}, the bit count of \secref{dense-bits} now gives Theorem~\ref{thm:cutgame}.

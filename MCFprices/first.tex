@@ -1,23 +1,26 @@
-\subsubsection{A first running time bound}\label{sec:firsttime}
+\subsubsection{Rebuilding the tree on the split graph}\label{sec:firsttime}
 
-One refinement suffices to see the cost of the algorithm.
 Choose $\eta=\sqrt{G/D}/(8A)$.
-We know how much we can afford to spend, since the objective gap is at most~$G$.
-A successful test will earn more than $2\eta^2$ while changing the weights by a total relative amount of at most~$\eta$.
+A failed test will give a gain of more than $2\eta^2$ while the absolute relative changes of all the denominators sum to at most~$\eta$.
 
-\begin{algorithm2e}[htb]
+\begin{algorithm}[htb]
+	\small
 	\caption{Refinement by rebuilding one tree per move}\label{alg:first}
-	Set $\vect P=\vect P_0$ and $\eta=\sqrt{G/D}/(8A)$\;
-	\While{true}{
-		Compute $\vect X(\vect P)$ and $\vect r=\matr B\vect X-\vect d$\;
-		\If{some private outgoing total $C$ exceeds four times its supply}{
-			Raise that private price by $\eta/C$ and continue with the next iteration\;
-		}
-		Build a tree of quality $A$ for weights $\vect X$ and compute its subtree sums\;
-		\If{every test satisfies $|r(S_i)|\le 2\eta C_i$}{\Return $\vect P$\;}
-		Choose a failed test $i$ and add $-\sgn(r(S_i))\eta/C_i$ to every price in $S_i$\;
-	}
-\end{algorithm2e}
+	\begin{algorithmic}[1]
+		\State Set $\vect P=\vect P_0$ and $\eta=\sqrt{G/D}/(8A)$
+		\While{true}
+			\State Compute $\vect X(\vect P)$ and $\vect r=\matr B\vect X-\vect d$
+			\If{some private outgoing total $C$ exceeds four times its supply}
+				\State Raise that private price by $\eta/C$ and continue with the next iteration
+			\EndIf
+			\State Build a tree of quality $A$ for weights $\vect X$ and compute its subtree sums
+			\If{every test satisfies $|r(S_i)|\le 2\eta C_i$}
+				\State \Return $\vect P$
+			\EndIf
+			\State Choose a failed test $i$ and add $-\sgn(r(S_i))\eta/C_i$ to every price in $S_i$
+		\EndWhile
+	\end{algorithmic}
+\end{algorithm}
 
 For a failed test use $\vect\Delta$ equal to the indicated shift.
 The gain is $-\vect r\tran\vect\Delta>2\eta^2$ and
@@ -25,10 +28,10 @@ $\norm{\vect h}_1=\eta C_X(S_i)/C_i\le\eta$.
 A private vertex of supply $u$ whose outgoing total $C$ exceeds $4u$ has shortage $C-u>3C/4$, so the singleton move earns the same guarantee.
 Thus every denominator stays positive.
 By~\eqref{eq:gain} we spend at least $\eta^2$ of the gap per move, giving at most $64DA^2$ moves.
-At a stop, Lemma~\ref{lem:test} gives $\rho=2A\eta$ in Lemma~\ref{lem:pricecoarea}.
-Consequently $J\le 2G/15<G/4$.
+At a stop, Lemma~\ref{lem:test} certifies a repair with $\rho=2A\eta=\sqrt{G/D}/4\le1/4$.
+Since there are at most $D$ split arcs, Lemma~\ref{lem:pricecoarea} gives $J\le G/12<G/4$.
 
-\paragraph{Keeping weights within range}
+\lesson{Keeping weights within range}
 A logarithmic penalty alone allows an exponentially large trial amount.
 The singleton move decreases both incident amounts.
 A regular move increases each amount by at most a factor two.
@@ -37,9 +40,6 @@ Thus all amounts remain polynomially bounded above.
 For the other direction the gap is $\sum_e\phi(X_e^*/X_e)\le G$, so $X_e^*/X_e\le2(G+1)$ by $\log v\le v/2$.
 This also gives the polynomial lower bound required by the tree construction.
 
-Each move now takes $m^{1+o(1)}$ time with a fresh tree, so \algref{outer} takes deterministic $m^{2+o(1)}$ time.
-This proof would also allow an approximate minimum-ratio cut oracle.
-A fully dynamic implementation can exploit the detection primitive of van den Brand et al.~\cite[Definition~5.2 and Theorem~5.4]{BrandCKLMPGS24}.
-For example, storing the changes of price in units of $\eta$ makes the reporting threshold for a relative amount change of order $\eta$ constant.
-We develop an alternative using a succession of static trees.
-The reason for this choice is that we will be able to build their replacements in parallel.
+Each move now takes $m^{1+o(1)}$ time with a fresh tree, so \algorithmref{outer} takes deterministic $m^{2+o(1)}$ time.
+The next step is to reuse a tree over many moves.
+When the tree does need replacing, we will be able to build its replacement in parallel.

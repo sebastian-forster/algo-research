@@ -7,11 +7,14 @@ We will use this algorithm on small graphs to reduce the number of edges before 
 Let $H$ be a connected undirected graph on $k\ge 2$ vertices with $M$ edges of positive integer weights totaling~$W$.
 We allow parallel edges and discard loops.
 Write $V$ for the vertex set, $w(X)$ for the capacity of the cut with side~$X$, and $d(X)=\sum_{v\in X}d(v)$ for the sum of any vertex weights~$d$.
-Our parameters for this graph are
+The construction uses a sequence of partitions.
+Each transition runs a matching game for $T$ rounds, routing matched amounts after multiplying edge capacities by~$\sigma$.
+The parameter $b$ bounds the number of transitions, $\alpha$ controls the amount of mixing needed across a cut and $q$ is the resulting quality bound.
+We choose
 \begin{equation}\label{dc-parameters}
 	\begin{aligned}
 		b &= \lceil\log_2(2^{16}(k+M+W))\rceil, &
-		T &= \lceil 2^{34} b^4\rceil_2, &
+		T &= \lceil 2^{34} b^3\rceil_2, &
 		\sigma &= 64T, \\
 		\alpha &= 4T\sigma, &
 		q &= 64 b^2(1+\alpha).
@@ -32,20 +35,23 @@ This lets us keep every vertex of positive mass in the game and finish each tran
 In particular, we can wait until the end to form the tests.
 We give the argument, including the quality bound, since the number of matching rounds changes.
 
-\paragraph{One transition}
-Start with the singleton partition.
+\lesson{One transition}
+Singleton tests can miss a shortage in a group with many internal edges and few outgoing edges.
+We start with singletons and form new partitions whose total boundary capacity decreases geometrically.
+This gives few tests per vertex.
+
 For the current partition write $d(v)$ for the capacity incident to~$v$ whose other endpoint lies in a different block.
 We want a new partition, with crossing degrees~$d'$, such that $d'(V)\le d(V)/2$.
 We will choose disjoint blocks~$A$, called good blocks, and keep the nonempty remainders of the old blocks outside their union.
 The following two properties of the good blocks will let us bound the quality of the tests.
-\begin{enumerate}[label=(\roman*)]
+\begingroup\renewcommand{\theenumi}{\roman{enumi}}\renewcommand{\labelenumi}{(\theenumi)}\begin{enumerate}
 	\item In each $H[A]$ we can route $d'(v)$ units from each vertex~$v$ to receivers of capacity $d(v)/4$ at each vertex, respecting the edge capacities.
 	Local delivery is allowed.
 	\item Writing $p=d+d'$, every cut satisfies
 	\begin{equation}\label{dc-minority}
 		\sum_{A\text{ good}}\min\{p(A\cap X),p(A\setminus X)\}\le\alpha w(X).
 	\end{equation}
-\end{enumerate}
+\end{enumerate}\endgroup
 
 We first seek candidate blocks satisfying the second property with $d$ alone.
 Imagine matching pairs of vertices within each candidate and routing the matches on edges of the graph.
@@ -53,12 +59,15 @@ Every match across a cut then uses some of the cut's capacity.
 We will arrange for the same sequence of matchings to account for the smaller side of \emph{every} cut in the candidates.
 A final flow will then give us the first property and bring $d'$ into the second.
 
-\paragraph{The matching game}
+\lesson{The matching game}
 Begin each transition with the single candidate~$V$.
 Assign mass $a_v=\lceil d(v)\rceil_2$ at vertices with $d(v)>0$ and zero elsewhere.
 Only positive masses participate in the matching, but paths may use any vertex.
 Give each participating vertex its own label.
 Write $\vect P_v$ for the current distribution of labels at~$v$, initially the unit vector~$\vect e_v$ in $\mathbb R^k$.
+The labels let us recognize when enough mixing has taken place.
+If the vertices on opposite sides of a cut have nearly the same distribution, a substantial amount of label mass must have crossed that cut.
+We will make this argument simultaneously for all cuts in Section~\ref{dc-tests}.
 
 In each of $T$ rounds split the participating vertices of each candidate into $L$ and~$R$, with $a(L)\le B/2$ for the total mass~$B$ in that candidate.
 We specify this choice below.
@@ -94,6 +103,10 @@ Split the candidate at~$C$, ignoring empty children.
 The total capacity newly separated in one round is at most $a(V)/(4\sigma)\le d(V)/(2\sigma)$, since the scaled edges contribute to the minimum cut and its capacity is at most the source capacity.
 
 \subsection{A deterministic choice of the two sides}\label{dc-sides}
+
+We already know that following a source child reduces the mass geometrically.
+Following the complementary child need not reduce the mass at all.
+We will choose $L$ so that the full quotas matched there force the label distributions closer together, unless the split itself accounts for the desired decrease.
 
 Consider one candidate of positive mass~$B$, restricting attention to its participating vertices.
 We measure agreement by
@@ -136,94 +149,107 @@ The next observation allows us to count only a carefully chosen subset of the ve
 	For $u\in L\cap C$ we can count its entire omitted contribution, at least $a_u r_u^2/2$.
 \end{proof}
 
-\paragraph{Separating groups of rows}
-When $\Psi>1/(64k)$, consider the annuli $H_r=\{u:r\le r_u<2r\}$ for $r=1,1/2,\ldots,2^{-2b}$.
-All radii are at most $\sqrt 2$, and the radii below the last scale contribute at most $4W2^{-4b}<\Psi/2$.
-Choosing $r$ to maximize $a(H_r)r^2$ gives $a(H_r)r^2\ge\Psi/(24b)$.
+\lesson{A radius for each group of rows}
+A vertex far from the mean contributes more variance per unit of mass.
+We would like to give it a proportionally larger score.
+To do so, we must keep all its possible partners sufficiently far away.
+We start with the rows farthest from the mean and work inward.
 
-We grow balls in this annulus with step size $h=r/(32b)$.
-Whenever increasing the radius by~$h$ would at most double the mass, save the current ball as a core and remove the larger ball.
-The core has radius at most~$bh$, since each earlier step more than doubled the mass, which lies between one and~$4W$.
-The cores retain at least half the mass of the annulus and are pairwise at distance greater than~$h$.
-Surround each core~$K$ by its neighborhood $N_K$ of vertices at distance less than~$h/3$ from it in the \emph{whole candidate}.
-These neighborhoods are disjoint by the triangle inequality.
-Figure~\ref{dc-balls} shows the reason for using the full candidate.
+Let $Z$ initially contain all vertices with $r_u>0$.
+Choose a center~$c$ of largest $r_c$ in~$Z$ and grow balls in~$Z$ with step size $h_c=r_c/(4b)$.
+For $K_j=\{u\in Z:d_{uc}\le jh_c\}$ take the first $j\ge0$ with $a(K_{j+1})\le2a(K_j)$.
+Save $K=K_j$ as a \emph{core}, remove $K_{j+1}$ from~$Z$ and repeat.
+Since $a(K_0)\ge1$ and the mass more than doubles at each earlier step, $B\le4W<2^b$ gives $j\le b$.
+Thus every core vertex is within $r_c/4$ of~$c$.
+
+Give each core~$K$ weight $a(K)r_c^2$.
+The choice of center bounds the contribution of the entire removed ball by
+\[
+	\sum_{u\in K_{j+1}} a_u r_u^2
+	\le a(K_{j+1})r_c^2 \le 2a(K)r_c^2 .
+\]
+Hence the core weights sum to at least $\Psi/2$.
+
+Surround each core by its neighborhood~$N_K$ of vertices at distance less than $h_c/2$ from it in the \emph{whole candidate}.
+Every later core lies at distance greater than $h_c$ from~$K$, since its vertices were outside $K_{j+1}$.
+The step sizes never increase, so the neighborhoods are disjoint.
+Figure~\ref{dc-balls} illustrates why we put whole neighborhoods on the left.
 
 \begin{figure}[tb]
 	\centering
-	\begin{tikzpicture}[drawing,x=1cm,y=1cm]
-		\foreach \x/\rad in {0/0.61,3.8/0.73}{
-			\draw[network,dashed,fill=network!6] (\x,0) circle (\rad+0.38);
-			\draw[network,fill=network!22] (\x,0) circle (\rad);
-			\foreach \a in {35,145,250} \fill[network] (\x,0) ++(\a:0.31) circle (2pt);
-		}
-		\fill[network] (0.83,0.12) circle (2.1pt);
-		\fill[network] (3.45,-0.87) circle (2.1pt);
-		\foreach \x/\y in {2.1/0.45,5.75/-0.45,6.6/0.3,7.8/-0.2} \fill[change] (\x,\y) circle (2.1pt);
-		\draw[thin,{Stealth[length=1.6mm]}-{Stealth[length=1.6mm]}] (0.61,0)--node[below=1.5mm]{$>h$}(3.07,0);
-		\node[network] at (0,-1.45) {core};
-		\draw[network,->,thin] (0,-1.23)--(0,-0.62);
-		\node[network] at (3.8,-1.45) {neighborhood};
-		\draw[network,->,thin] (3.8,-1.22)--(3.8,-1);
-		\node[change] at (6.6,1.05) {possible partners};
-		\draw[change,->,thin] (6.6,0.84)--(6.6,0.42);
-	\end{tikzpicture}
-	\caption{Two cores and their neighborhoods chosen for~$L$, drawn in the metric of the rows.
-	A nearby vertex outside the annulus can join~$L$ with score zero.
-	This keeps every possible partner in~$R$ at distance at least $h/3$ from the cores.}
+	\includegraphics[page=4,alt={Two cores are separated by more than the earlier step size. Each dashed neighborhood includes nearby vertices. Possible partners lie outside both neighborhoods.}]{diagrams.pdf}
+	\caption{Two cores chosen for the left side, with $h$ the step size of the earlier core.
+	Adding nearby vertices to~$L$ keeps every partner in~$R$ at distance at least half the respective step size from each core.}
 	\label{dc-balls}
 \end{figure}
 
-\begin{algorithm2e}[tb]
+\begin{algorithm}[tb]
+	\small
 	\caption{Choose $L$ for an unfinished candidate}\label{dc-alg}
-	Choose $r$ as above and set $Z\gets H_r$, $h\gets r/(32b)$\;
-	\While{$Z\ne\varnothing$}{
-		Pick $c\in Z$ and write $K_j=\{u\in Z:d_{uc}\le jh\}$\;
-		Find the least $j\ge 0$ with $a(K_{j+1})\le 2a(K_j)$\;
-		Save core~$K_j$ with center~$c$, then set $Z\gets Z\setminus K_{j+1}$\;
-	}
-	Scan the neighborhoods in creation order until their total mass first exceeds $B/2$\;
-	Form groups from the prefix before this crossing, the crossing neighborhood alone and the remaining suffix, using one group if there is no crossing\;
-	Choose a group of maximum total core mass and let $Y$ be its union of neighborhoods\;
-	\If{$a(Y)\le B/2$}{\Return $Y$\;}
-	Let $c$ be the center of the unique core in the chosen group\;
-	\Return $\{u:\langle\vect P_c-\bar{\vect P},\vect P_u-\bar{\vect P}\rangle<0\}$\;
-\end{algorithm2e}
+	\begin{algorithmic}[1]
+		\State Set $Z\gets\{u:r_u>0\}$
+		\While{$Z\ne\varnothing$}
+			\State Choose $c\in Z$ maximizing $r_c$ and set $h_c\gets r_c/(4b)$
+			\State Find the least $j\ge0$ with $a(K_{j+1})\le 2a(K_j)$ for the balls about~$c$ in~$Z$
+			\State Save $K_j$ with center~$c$ and weight $a(K_j)r_c^2$, then set $Z\gets Z\setminus K_{j+1}$
+		\EndWhile
+		\State Form each neighborhood $N_K$ in the full candidate
+		\State Scan the neighborhoods in creation order until their total mass first exceeds $B/2$
+		\State Form three groups from the prefix before the crossing, the crossing neighborhood and the suffix, or one group if no crossing occurs
+		\State Let $Y$ be the union of neighborhoods in a group of maximum total core weight
+		\If{$a(Y)\le B/2$}
+			\State \Return $Y$
+		\EndIf
+		\State Let $c$ be the center of the unique core in the chosen group
+		\State \Return $\{u:d_{uc}>r_c\}$
+	\end{algorithmic}
+\end{algorithm}
 
-Algorithm~\ref{dc-alg} selects neighborhoods containing at least $a(H_r)/6$ core mass.
-If they fit on the left, give their core vertices score $h/3$ and all other members of~$L$ score zero.
-These scores satisfy Lemma~\ref{dc-score}.
-
-\paragraph{A heavy neighborhood}
-Both the prefix and the suffix in the algorithm have mass at most~$B/2$.
-Thus if the chosen group is too heavy, it consists of one neighborhood of mass greater than~$B/2$.
-We put vertices opposite its center on the left.
-To quantify this, set
+\lesson{Turning core weights into scores}
+Algorithm~\ref{dc-alg} chooses one of at most three groups, so the selected cores have total weight at least $\Psi/6$.
+If their neighborhoods fit on the left, give each selected core vertex score $s_u=h_c/2$ for the center~$c$ of its core.
+Give the other vertices of~$L$ score zero.
+On the core we have $r_u\ge3r_c/4$, and every vertex of~$R$ lies outside the neighborhood.
+Thus the scores satisfy Lemma~\ref{dc-score} and
 \[
-	\vect z=(\vect P_c-\bar{\vect P})/(2r),\qquad
-	y_u=\langle\vect z,\vect P_u-\bar{\vect P}\rangle.
+	\sum_{u\in L}a_us_u^2
+	= \sum_{K\text{ selected}}\frac{a(K)r_c^2}{64b^2}
+	\ge \frac{\Psi}{384b^2}.
 \]
-We have $\norm{\vect z}_2\le 1$ and $y_c\ge r/2$.
-Every vertex in the neighborhood is at distance at most $(b+1)h\le r/8$ from~$c$, so its projection is at least~$r/4$.
-Consequently the negative projections occupy less than half the mass.
-Their absolute weighted sum is at least $Br/8$ since all projections have weighted mean zero.
-For each such vertex use $s_u=-y_u$.
-This is bounded by $r_u$ and by the distance to any vertex with nonnegative projection.
-Cauchy--Schwarz gives $\sum_{u\in L}a_us_u^2\ge Br^2/64$.
 
-In both cases the sum of weighted squared scores is at least
+Otherwise the selected group consists of a single neighborhood heavier than $B/2$, since both the prefix and the suffix fit.
+Every member lies within $(b+1/2)h_c\le r_c/2$ of its center~$c$.
+We take $L=\{u:d_{uc}>r_c\}$, which has mass less than $B/2$.
+Give each $u\in L$ score $s_u=d_{uc}-r_c$.
+The triangle inequality gives $s_u\le r_u$ and $s_u\le d_{uv}$ for every $v\in R$.
+
+The average distance to~$c$ is at least the distance of the mean to~$c$,
 \[
-	\frac{a(H_r)}6\left(\frac h3\right)^2\ge\frac{\Psi}{2^{24}b^3}.
+	\sum_u a_u d_{uc}\ge B\norm{\bar{\vect P}-\vect P_c}_2 = Br_c .
 \]
-Along a branch with positive mass the source child can be taken at most $4b$ times, since mass starts at most $4W$, drops by a factor at most $5/8$ on such a step and stays at least one.
-Every other step before completion reduces the variance by a fraction at least $1/(2^{28}b^3)$.
-Initially $\Psi\le 4W$.
-By~\eqref{dc-parameters}, $4W\exp(-(T-4b)/(2^{28}b^3))<1/(64k)$.
-Thus all candidates finish.
+The neighborhood alone contributes a deficit of at least $Br_c/4$ relative to this lower bound.
+The vertices of~$L$ must make up the deficit, so $\sum_{u\in L}a_us_u\ge Br_c/4$.
+By Cauchy--Schwarz and the weight of the chosen core,
+\[
+	\sum_{u\in L}a_us_u^2\ge Br_c^2/16 \ge \Psi/96 .
+\]
+
+\lesson{Number of rounds}
+Along a branch of positive mass, each step to a source child retains at most $5/8$ of the mass.
+There are at most $4b$ such steps because the initial mass is at most~$4W$ and the remaining mass is at least one.
+Every other step before completion reduces the variance by a fraction at least $1/(6144b^2)$ by Lemma~\ref{dc-score}.
+Initially $\Psi\le4W$ since the rows are unit vectors and we can use zero as a comparison center.
+By~\eqref{dc-parameters},
+\[
+	4W\exp\left(-\frac{T-4b}{6144b^2}\right)<1/(64k).
+\]
+Thus all candidates finish in $O(b^3)$ rounds per transition, giving $q=O(b^8)$.
 
 \subsection{From agreement to a family of tests}\label{dc-tests}
 
-\paragraph{Counting labels across a cut}
+Agreement of the labels will bound how much mass a cut can separate inside the candidates.
+One final maximum flow will transfer that bound to the new partition.
+
 For a fixed cut~$X$, count the total mass whose current vertex and initial label are on different sides,
 \[
 	\sum_{u\in X} a_u P_u(V\setminus X)+\sum_{u\notin X}a_u P_u(X),
@@ -234,17 +260,22 @@ By~\eqref{dc-rows}, exchanges within either side leave it unchanged.
 An exchange across the cut increases it by at most the matched amount.
 Every corresponding path uses an edge of the cut, so the count ends at most $T\sigma w(X)$.
 
-In a finished candidate each row is within $1/8$ of the mean in $\ell_1$, since $a_u\ge 1$ and $\norm{\vect P_u-\bar{\vect P}}_1\le\sqrt{k\Psi}$.
-Pair as much mass as possible across~$X$ within each final candidate.
-Each unit paired between $u\in X$ and $v\notin X$ contributes
-$P_u(V\setminus X)+P_v(X)\ge 1-\norm{\vect P_u-\vect P_v}_1\ge 3/4$
-to the count.
-Since $d(v)\le a_v$, we obtain Wice's simultaneous cut bound~\cite[Eq.~(37)]{Wice26} for the final candidates~$F$,
+In a finished candidate of positive mass each row is within $1/8$ of the mean in $\ell_1$, since $a_u\ge 1$ and $\norm{\vect P_u-\bar{\vect P}}_1\le\sqrt{k\Psi}$.
+Write $\beta=\bar{\vect P}(X)$ for the fraction of labels in~$X$ under this mean.
+In a candidate~$F$ the mass on the wrong side is at least
+\[
+	a(F\cap X)[1-\beta-1/8]_+
+	+a(F\setminus X)[\beta-1/8]_+
+	\ge\tfrac34\min\{a(F\cap X),a(F\setminus X)\}.
+\]
+Indeed, every row on the first side assigns probability at least $1-\beta-1/8$ to labels on the second, and conversely.
+Zero-mass candidates contribute nothing.
+Since $d\le a$, summing gives Wice's simultaneous cut bound~\cite[Eq.~(37)]{Wice26},
 \begin{equation}\label{dc-cross}
 	\sum_F\min\{d(F\cap X),d(F\setminus X)\}\le 2T\sigma w(X).
 \end{equation}
 
-\paragraph{Retaining blocks that can route their boundary}
+\lesson{Retaining blocks that can route their boundary}
 Let $r(v)$ be the crossing degree of~$v$ in the final candidate partition.
 The per-round bound on newly separated capacity gives $r(V)\le Td(V)/\sigma$.
 Use another maximum flow on the original vertices plus a source and a sink.
@@ -274,23 +305,27 @@ Its $p$-mass is at most its receiver capacity plus the capacity of the internal 
 Restriction from~$F$ to~$A$ only decreases the smaller $d$-mass.
 Summing and applying~\eqref{dc-cross} proves~\eqref{dc-minority}, since $(5/4)2T\sigma+1\le\alpha$.
 
-\begin{algorithm2e}[tb]
+\begin{algorithm}[tb]
+	\small
 	\caption{One transition from the old partition $\mathcal P$}\label{alg:transition}
-	Compute the old crossing degrees $d$ and round the positive ones up to masses $a$\;
-	Start with candidate family $\mathcal F=\{V\}$ and one distinct label per participating vertex\;
-	\For{$j=1,\ldots,T$}{
-		Use Algorithm~\ref{dc-alg} in each unfinished candidate and set $L=\varnothing$ in the others\;
-		Find a maximum flow from the left sides to the right sides with internal capacities $\sigma w$, source capacities $a/4$ and sink capacities $a$\;
-		Decompose the flow into matches and update the label distributions by~\eqref{dc-rows}\;
-		Split each unfinished candidate in $\mathcal F$ along the minimum cut from the same computation\;
-	}
-	Compute the crossing degrees $r$ of $\mathcal F$\;
-	With internal capacities $w$, source capacities $r$ and sink capacities $d/4$, find the sink side~$U$ of a minimum cut, omitting the sink itself\;
-	\Return the nonempty sets $F\cap U$ for $F\in\mathcal F$ and $C\setminus U$ for $C\in\mathcal P$\;
-\end{algorithm2e}
+	\begin{algorithmic}[1]
+		\State Compute the old crossing degrees $d$ and round the positive ones up to masses $a$
+		\State Start with candidate family $\mathcal F=\{V\}$ and one distinct label per participating vertex
+		\For{$j=1,\ldots,T$}
+			\State Use Algorithm~\ref{dc-alg} in each unfinished candidate and set $L=\varnothing$ in the others
+			\State Find a maximum flow from the left sides to the right sides with internal capacities $\sigma w$, source capacities $a/4$ and sink capacities $a$
+			\State Decompose the flow into matches and update the label distributions by~\eqref{dc-rows}
+			\State Split each unfinished candidate in $\mathcal F$ along the minimum cut from the same computation
+		\EndFor
+		\State Compute the crossing degrees $r$ of $\mathcal F$
+		\State Use capacities $w$ internally, $r$ from the source and $d/4$ to the sink
+		\State Find a minimum cut and let $U$ be the sink side without the sink
+		\State \Return the nonempty sets $F\cap U$ for $F\in\mathcal F$ and $C\setminus U$ for $C\in\mathcal P$
+	\end{algorithmic}
+\end{algorithm}
 
-\paragraph{Making the partitions nested}
-Repeat \algref{transition} until the crossing capacity vanishes.
+\lesson{Making the partitions nested}
+Repeat \algorithmref{transition} until the crossing capacity vanishes.
 It is an integer initially at most~$W$, so we obtain at most $b$ partitions $\mathcal P_1,\ldots,\mathcal P_t$, starting with singletons and ending with $\{V\}$ by connectivity.
 Following Li, Rao, and Wang~\cite[Section~4, full version]{LiRW25}, let $\mathcal R_i$ be the common refinement of $\mathcal P_i,\ldots,\mathcal P_t$.
 Thus two vertices stay together at level~$i$ exactly when they stay together in all the remaining partitions.
@@ -304,9 +339,8 @@ For every set~$Y$,
 	D_i(Y)\le 2d_i(Y)+6(t-i)w(Y).
 \end{equation}
 Indeed, consider the transition at~$i$ with good union~$U$.
-Property~(i) implies $d_{i+1}(Y\cap U)\le d_i(Y\cap U)/4+w(Y)$, since any delivery leaving~$Y$ uses its boundary.
-At vertices of $Y\setminus U$ the only additional crossing edges lead to~$U$.
-Charge them to their endpoint in $Y\cap U$ or to the cut of~$Y$.
+Property~(i) gives $d_{i+1}(Y\cap U)\le d_i(Y\cap U)/4+w(Y)$ by counting deliveries leaving~$Y$.
+At vertices of $Y\setminus U$ every new crossing edge goes to $U$, so it either contributes to $d_{i+1}(Y\cap U)$ or crosses $Y$.
 Thus
 \[
 	d_{i+1}(Y)\le d_i(Y\setminus U)+2d_{i+1}(Y\cap U)+w(Y)
@@ -333,7 +367,7 @@ Using $D_{i+1}\le D_i$ and~\eqref{dc-refined} gives
 Summing yields $|z(X)|\le q w(X)$.
 Rescaling proves the quality bound, since the singleton tests detect every nonzero demand.
 
-\paragraph{Bit cost of the game}
+\lesson{Bit cost of the game}
 Both flow networks have $k+2$ vertices and $O(k+M)$ arcs.
 Multiplying capacities by four gives integers with $O(b)$ bits.
 We use the deterministic dynamic-tree implementation of blocking flows by Sleator and Tarjan~\cite[pp.~387--389]{SleatorT83}.
@@ -348,11 +382,13 @@ Thus each round leaves $O(k+M)$ records of matched pairs, all amounts multiples 
 
 For the choice of sides we need the Gram matrix $\matr P\matr P\tran$ of the matrix~$\matr P$ with rows~$\vect P_v$, including their coordinates on labels now in different candidates.
 Use identity rows for vertices of zero mass throughout.
-Each matrix is sparse by the matching records, so multiplication by $\matr P$ or $\matr P\tran$ takes $O(T(k+M))$ operations by replaying the factors in the appropriate order.
+Each averaging factor is sparse by the matching records, so multiplication by $\matr P$ or $\matr P\tran$ takes $O(T(k+M))$ operations by replaying the factors in the appropriate order.
 Apply the Gram matrix to all $k$ unit vectors.
 Weighted row means of its entries within each candidate then give all centered inner products in $O(k^2)$ further operations.
-Ball growth and neighborhood formation take $O(bk^2)$ operations by scans, since the cores are disjoint.
-Use squared distances for all comparisons.
+Finding a farthest remaining center and growing its ball takes $O(bk)$ operations by scans.
+The cores are disjoint, so computing distances from all vertices to all cores takes $O(k^2)$ further operations.
+Use squared distances for all comparisons, including the test for membership in a neighborhood.
+The core weights use only squared radii, and the algorithm never evaluates the scores.
 By~\eqref{dc-rows} the common dyadic denominator gains $O(b)$ binary places per factor.
 Centering adds at most a factor $B^2$ to the denominator within a candidate.
 Consequently all entries and intermediate sums use $b^{O(1)}$ bits.
@@ -361,13 +397,19 @@ This completes the proof of Proposition~\ref{dc-product}.
 
 \subsection{Reducing the number of edges on small graphs}\label{dc-local}
 
-Applying Proposition~\ref{dc-product} directly to a dense graph would introduce a cubic term.
-Instead we will use the proposition as part of a cut sparsification algorithm.
+Proposition~\ref{dc-product} already gives the desired quadratic time when $M=\softO(k)$.
+For a dense graph the factor $kM$ could be cubic.
+Since quality depends only on cut capacities, it suffices to build the tests on a sparse graph preserving all cuts approximately.
+We will use the proposition itself to produce that graph.
+
+The apparent circularity is in the running time.
+Here we show how to sparsify a single graph while still paying the product of the vertex and edge counts.
+Section~\ref{dc-levels} will run this procedure on small groups of vertices, increasing the group size only as the edge count falls.
 We adapt two ideas of Li and Vaughn~\cite[Sections~3--6]{LiV26}, selecting a few classes of edges by a matrix calculation and applying the selection to pairs of vertex groups.
 We only need to approximate cuts.
 This allows us to replace an expander decomposition by a partition obtained directly from the tests.
 
-\paragraph{A partition from cheap tests}
+\lesson{A partition from cheap tests}
 Consider a simple unweighted graph on $n'$ vertices with $m$ edges.
 Write $c(S)$ for the number of crossing edges and $\operatorname{vol}(S)$ for the sum of degrees in~$S$.
 Apply Proposition~\ref{dc-product} to each nontrivial component, using uniform upper bounds $\ell_0,q_0$ on memberships and quality from~\eqref{dc-parameters} with $k=n'$ and $M=W=m$.
@@ -397,7 +439,7 @@ At most $m/8$ edges cross the resulting partition~$\mathcal A$, since every such
 The right side counts the entire cut just once.
 This will let us add the errors of all the parts even when we have no expansion bound on the individual induced subgraphs.
 
-\paragraph{Compressing one weight class}
+\lesson{Compressing one weight class}
 Now let a simple graph on $n'\ge2$ vertices have $m'$ positively weighted edges.
 Assume its weights are dyadic with at most $g$ bits on either side of the binary point.
 We seek relative cut error $\delta\in(0,1/2]$, with $\delta^{-1}$ an integer.
@@ -432,22 +474,25 @@ Let $p$ be the least even integer at least $\max\{2,2\log_2 n'\}$ and put
 The following rule selects colors with replacement.
 Its trace test is always feasible since the sum of the $\matr X_i$ is zero.
 
-\begin{algorithm2e}[tb]
+\begin{algorithm}[tb]
+	\small
 	\caption{Compress one normalized weight class}\label{dc-colors}
-	\While{at least $8n'$ edges remain}{
-		Form the partition, the internal edges~$U$ to process and their colors as above\;
-		$\matr H\gets\matr 0$\;
-		\For{$j=1,\ldots,R$}{
-			Choose a color~$i$ with $\tr(\matr H^{p-1}\matr X_i)\le 0$\;
-			Emit its edges with weights multiplied by $q_c/R$\;
-			$\matr H\gets\matr H+\matr X_i$\;
-		}
-		Remove all of~$U$ from the remaining graph\;
-	}
-	Emit the remaining edges unchanged, combine duplicates and undo the normalization\;
-\end{algorithm2e}
+	\begin{algorithmic}[1]
+		\While{at least $8n'$ edges remain}
+			\State Form the partition, the internal edges~$U$ to process and their colors as above
+			\State $\matr H\gets\matr 0$
+			\For{$j=1,\ldots,R$}
+				\State Choose a color~$i$ with $\tr(\matr H^{p-1}\matr X_i)\le 0$
+				\State Emit its edges with weights multiplied by $q_c/R$
+				\State $\matr H\gets\matr H+\matr X_i$
+			\EndFor
+			\State Remove all of~$U$ from the remaining graph
+		\EndWhile
+		\State Emit the remaining edges unchanged, combine duplicates and undo the normalization
+	\end{algorithmic}
+\end{algorithm}
 
-\paragraph{The trace estimate}
+\lesson{The trace estimate}
 We prove that $\norm{\matr H/R}_2\le\tau$ at the end of each pass.
 For symmetric $\matr H$ and $\matr X$ let $\matr A=\matr H+s\matr X$, $f(s)=\tr(\matr A^p)$ and $F(s)=f(s)^{2/p}$.
 We claim that
@@ -459,18 +504,20 @@ By cyclicity of the trace,
 	f'=p\tr(\matr A^{p-1}\matr X),\qquad
 	f''=p\sum_{j=0}^{p-2}\tr(\matr A^j\matr X\matr A^{p-2-j}\matr X).
 \]
-For $p>2$ work in an eigenbasis of~$\matr A$.
-Each trace in the sum is $\sum_{u,v}\lambda_u^j\lambda_v^{p-2-j}X_{uv}^2$ in this basis.
-Bound the eigenvalue product by the weighted arithmetic mean of $|\lambda_u|^{p-2}$ and $|\lambda_v|^{p-2}$ with first weight $j/(p-2)$.
-Every row and column of~$\matr X$ has squared norm at most $\norm{\matr X}_2^2$.
-Hence each trace is at most
+In an eigenbasis of~$\matr A$ the inner sum over powers for a pair of eigenvalues is at most
 \[
-	\norm{\matr X}_2^2\sum_u|\lambda_u|^{p-2}
-	\le \norm{\matr X}_2^2(n')^{2/p}f^{1-2/p}.
+	\sum_{j=0}^{p-2}|\lambda_u|^j|\lambda_v|^{p-2-j}
+	\le\tfrac{p-1}{2}\big(|\lambda_u|^{p-2}+|\lambda_v|^{p-2}\big).
+\]
+This follows by pairing terms with complementary exponents and using the weighted arithmetic-geometric mean inequality.
+For $p=2$ both sides equal one, with zeroth powers interpreted as one.
+Multiplying by $pX_{uv}^2$ and summing, symmetry and the row norm bound $\sum_v X_{uv}^2\le\norm{\matr X}_2^2$ give
+\[
+	f''\le p(p-1)\norm{\matr X}_2^2\sum_u|\lambda_u|^{p-2}
+	\le p(p-1)\norm{\matr X}_2^2(n')^{2/p}f^{1-2/p}.
 \]
 Concavity of the outer power gives~\eqref{dc-second} wherever $f>0$.
 At $\matr A=\matr 0$ the function~$F$ is a multiple of the squared displacement, with coefficient $\tr(\matr X^p)^{2/p}\le(n')^{2/p}\norm{\matr X}_2^2$.
-For $p=2$ the claim follows directly from $\tr(\matr X^2)\le n'\norm{\matr X}_2^2$.
 
 For $\matr X=\matr X_i$ selected by Algorithm~\ref{dc-colors}, $F'(0)\le 0$.
 Since $(n')^{2/p}\le 2$, the increase $F(1)-F(0)$ is at most $800p$.
@@ -481,7 +528,7 @@ Writing $\matr L'$ for the Laplacian emitted in this pass, the definition of $\m
 	\qquad(\vect y\in\mathbb R^{n'}).
 \]
 
-\paragraph{From matrix error to cut error}
+\lesson{From matrix error to cut error}
 Take the indicator of~$S$ and subtract zero or one separately on each part to leave only the side of smaller \emph{full} volume in its support.
 Set isolated coordinates to zero.
 Both Laplacians in the error use only internal edges, so this preserves the error on~$S$ exactly.
@@ -494,7 +541,7 @@ Here $c(S)$ counts the crossing edges still present, so it is bounded by the ini
 There are at most $J$ passes since each removes at least three quarters of its edges.
 The errors add to at most $\delta$ times the class cut weight, and the same relative bound holds after rescaling and combining the classes.
 
-\paragraph{Computing all color scores}
+\lesson{Computing all color scores}
 Simultaneously conjugate all the matrices by multiplying by $\matr D^{-1/2}$ on the left and $\matr D^{1/2}$ on the right.
 This preserves traces of products and replaces normalized Laplacians by $\matr D^{-1}\matr L$, with dyadic entries.
 Form $\matr B=(\matr D^{-1/2}\matr H\matr D^{1/2})^{p-1}$ by successive multiplications by the sparse base in $O(pn'm)$ operations.
@@ -531,29 +578,32 @@ Doubling $s$ is affordable because the preceding level has already reduced the t
 		(M+k^2)\log^{O(1)}(k+M+W)
 	\]
 	bit operations on a random-access machine.
-	The algorithm supplies bounds $Q$ on quality and $\ell$ on memberships per vertex, with $Q=O(\log^{10}(k+M+W))$ and $\ell=O(\log(k+M+W))$.
+	The algorithm supplies bounds $Q$ on quality and $\ell$ on memberships per vertex, with $Q=O(\log^8(k+M+W))$ and $\ell=O(\log(k+M+W))$.
 	Each edge crosses at most $2\ell$ tests.
 \end{theorem}
 \begin{proof}
-	\algref{detlists} applies the compression once at every group size.
+	\algorithmref{detlists} applies the compression once at every group size.
 	A bucket consists of the edges between a pair of groups, or of the internal edges of one group.
 	Use the union of the groups as the vertex set of a nonempty bucket.
 
-	\begin{algorithm2e}[tb]
-		\caption{Constructing the deterministic family of cut tests}\label{alg:detlists}
-		Keep the original graph and work on a copy with parallel weights summed and loops removed\;
-		$h\gets\lceil\log_2(2k)\rceil$, $\delta\gets1/(10h)$, $\rho\gets 2^{-\lceil8\log_2 k\rceil}$\;
-		\For{$s=1,2,4,\ldots,2^{h-1}$}{
-			Group consecutive vertices in sets of size~$s$, allowing a smaller last group\;
-			Place each edge in the bucket for the unordered pair of its endpoint groups\;
-			Compress each nonempty bucket to relative cut error $\delta$ by Lemma~\ref{dc-local-bound}\;
-			Combine the outputs, sum duplicate weights and round up to multiples of~$\rho$\;
-		}
-		Divide weights by $\rho$ and start with the singleton partition\;
-		Apply \algref{transition} until only one block remains, recording every partition\;
-		Form the suffix refinements and list their distinct proper blocks\;
-		\Return these tests with capacities and incidences from the original graph and the bounds below\;
-	\end{algorithm2e}
+	\begin{algorithm}[tb]
+	\small
+	\caption{Constructing the deterministic family of cut tests}\label{alg:detlists}
+	\begin{algorithmic}[1]
+		\State Keep the original graph and work on a copy with parallel weights summed and loops removed
+		\State $h\gets\lceil\log_2(2k)\rceil$, $\delta\gets1/(10h)$, $\rho\gets 2^{-\lceil8\log_2 k\rceil}$
+		\For{$s=1,2,4,\ldots,2^{h-1}$}
+			\State Group consecutive vertices in sets of size~$s$, allowing a smaller last group
+			\State Place each edge in the bucket for the unordered pair of its endpoint groups
+			\State Compress each nonempty bucket to relative cut error $\delta$ by Lemma~\ref{dc-local-bound}
+			\State Combine the outputs, sum duplicate weights and round up to multiples of~$\rho$
+		\EndFor
+		\State Divide weights by $\rho$ and start with the singleton partition
+		\State Apply \algorithmref{transition} until only one block remains, recording every partition
+		\State Form the suffix refinements and list their distinct proper blocks
+		\State \Return the tests with original capacities, incidences and the bounds below
+	\end{algorithmic}
+\end{algorithm}
 
 	In one level the relative errors on the buckets combine to at most~$\delta$ on every cut.
 	No new endpoint pair is created.

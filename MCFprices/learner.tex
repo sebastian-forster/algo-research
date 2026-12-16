@@ -1,0 +1,206 @@
+\subsection{Learning to satisfy linear equations}\label{sec:learner}
+
+For flow, each arc will contribute two nonnegative variables, the amounts used and unused.
+A balance equation can involve many arcs, but enforcing the sum of a pair involves only that arc.
+We begin with a linear program in which this distinction is explicit,
+\[
+	\min \vect c\tran\vect f\quad\text{subject to}\quad
+	\matr A\vect f=\vect d,\qquad
+	\matr C\vect f=\vect h,\qquad \vect f\ge\zerovec.
+\]
+There are $q$ variables, and $\OPT$ denotes the optimal value.
+Call the equations in $\matr C$ \emph{local} and suppose for now that a strictly positive feasible point exists.
+The algorithm need not know one.
+It does require an initial state satisfying~\eqref{eq:inv} below.
+We will construct such a state for flow.
+
+\lesson{Predictions that obey the local equations}
+We take $\mathcal W=\{\vect x\ge\zerovec:\matr C\vect x=\vect h\}$.
+Thus a prediction satisfies the local equations but can violate the balance equations.
+A single proposal can violate both.
+We start with a distribution supported on the nonnegative orthant.
+The update preserves this support since any law with finite relative entropy to the current law must also be supported there.
+
+A violation of an equation is an affine function of the proposal.
+Multiplying by the exponential of an affine function is particularly easy when the current density is itself proportional to $\exp(-\vect s\tran\vect z)$.
+For rates $\vect s>\zerovec$, integration gives the normalized law and its mean,
+\[
+	\mathrm d Q[\vect x](\vect z)=\prod_i s_i e^{-s_i z_i}\,\mathrm d z_i,\qquad x_i=1/s_i .
+\]
+Thus we use independent exponentials.
+The brackets in $Q[\vect x]$ specify the means, whereas a subscript on $Q_t$ specifies a round.
+The independence is a property of the laws we reach.
+We project onto all laws in $\mathcal P$, which need not have independent coordinates.
+
+\lesson{Putting the objective in the prior}
+To favor cheaper proposals we include the factor $\exp(-T\vect c\tran\vect z)$ in the density for a cost multiplier~$T>0$.
+This factor alone need not have a finite integral.
+We are free to include linear combinations of the equations, which change the exponent by the same amount at every feasible point.
+This leads to the following invariant,
+\begin{equation}\label{eq:inv}
+	\vect s=T\vect c-\matr A\tran\vect P+\matr C\tran\vect\nu>\zerovec,\qquad
+	\vect x=\one/\vect s,\qquad \matr C\vect x=\vect h .
+\end{equation}
+The entries of~$\vect P$ are the prices we will adjust.
+Products and quotients of coordinates are taken entrywise.
+If a repair gives a feasible $\vect f$ with $f_i\le(1+\tau)x_i$, then
+\[
+	0\le \vect c\tran\vect f-\OPT\le\vect s\tran\vect f/T\le(1+\tau)q/T .
+\]
+Indeed, for any feasible $\vect g$, $T\vect c\tran(\vect f-\vect g)=\vect s\tran(\vect f-\vect g)\le\vect s\tran\vect f$.
+
+\lesson{Choosing a comparator}
+A point mass at a feasible solution has infinite relative entropy to a continuous prior.
+Instead take any strictly positive feasible $\vect f$ and use the law $Q[\vect f]$.
+Its mean is feasible, so its expected violation of every equation is zero.
+Put $\phi(t)=t-1-\log t$ for $t>0$, with natural logarithms.
+Taking the expected logarithm of the density ratio gives
+\begin{equation}\label{eq:divergence}
+	D(\vect f,\vect x)=\KL(Q[\vect f]\Vert Q[\vect x])=\sum_i\phi(f_i/x_i).
+\end{equation}
+By~\eqref{eq:inv}, this equals $T\vect c\tran\vect f-\sum_i\log f_i$ plus a term independent of~$\vect f$.
+Thus the familiar logarithmic barrier comes directly from relative entropy.
+Equivalently, the update on means is mirror descent with the negative log barrier, a special case of~\cite[Theorem~4]{HoevenEK18}.
+The same divergence occurs in maximum entropy on the mean~\cite[Theorem~3.1 and Table~1]{MEM}.
+The analysis so far works with any such comparator.
+Later it will help to choose the one minimizing this expression.
+
+\lesson{A loss that detects a shortage}
+Let $\vect b=\vect d-\matr A\vect x$.
+For any direction $\vect y$, we could charge $\vect y\tran(\vect d-\matr A\vect z)$.
+For example, the indicator of a set of vertices charges its shortage.
+There is some useful freedom in extending the loss away from~$\mathcal W$.
+For any $\vect\lambda$, use
+\begin{equation}\label{eq:critic}
+	\ell(\vect z)=\vect y\tran(\vect d-\matr A\vect z)+\vect\lambda\tran(\matr C\vect z-\vect h).
+\end{equation}
+The learner pays $\vect b\tran\vect y$ and the comparator pays zero in expectation, whatever the choice of~$\vect\lambda$.
+The choice of $\vect\lambda$ does affect how much weight we give to proposals that violate the local equations.
+
+\lesson{Restoring the local equations}
+Set $\matr X=\diag(\vect x)$ and $\vect a=-\matr X(\matr A\tran\vect y-\matr C\tran\vect\lambda)$.
+The exponential update~\eqref{eq:hek-tilt} at rate~$\eta$ changes the rates to
+\[
+	\widetilde{\vect s}
+	= \vect s - \eta\matr A\tran\vect y + \eta\matr C\tran\vect\lambda,
+	\qquad \widetilde s_i = s_i(1+\eta a_i).
+\]
+Assume for now only that these rates are positive.
+Then the normalizer is finite and the new mean is $\widetilde{\vect x}=\one/\widetilde{\vect s}$.
+To restore the local equations we can simply adjust their multipliers.
+
+\begin{lemma}[Local projection]\label{lem:projection}
+	The projection of $Q[\widetilde{\vect x}]$ onto $\mathcal P$ is $Q[\vect x^+]$, where $\vect x^+$ minimizes $D(\vect g,\widetilde{\vect x})$ over $\vect g>\zerovec$ with $\matr C\vect g=\vect h$.
+	Its rates satisfy $\vect s^+=\widetilde{\vect s}+\matr C\tran\vect\mu$ for some $\vect\mu$.
+	In particular~\eqref{eq:inv} holds with $\vect P^+=\vect P+\eta\vect y$.
+\end{lemma}
+\begin{proof}
+	The sum of the functions $\phi(\widetilde s_i g_i)$ is strictly convex and diverges when a coordinate approaches zero or infinity.
+	The optimality condition on the affine space gives the stated rates.
+	The logarithm of $\mathrm dQ[\vect x^+]/\mathrm dQ[\widetilde{\vect x}]$ is a constant plus a linear combination of the entries of $\matr C\vect z$.
+	Hence it has the same expectation under all laws $R\in\mathcal P$, which gives
+	\[
+		\KL(R\Vert Q[\widetilde{\vect x}])=
+		\KL(R\Vert Q[\vect x^+])+\KL(Q[\vect x^+]\Vert Q[\widetilde{\vect x}]).
+	\]
+	This proves optimality and uniqueness among all admissible laws.
+\end{proof}
+
+This proves the projection inequality in~\eqref{eq:ewprogress}.
+All product laws we use have positive rates and finite relative entropy to one another.
+
+\lesson{Progress from a price change}
+At fixed~$T$ let $\vect x$ and $\vect x^+$ satisfy~\eqref{eq:inv} at prices $\vect P$ and $\vect P+\vect\Delta$, respectively.
+For any strictly positive feasible comparator~$\vect f$,
+\begin{equation}\label{eq:exact-charge}
+	D(\vect f,\vect x) - D(\vect f,\vect x^+)
+	= \vect b\tran\vect\Delta - D(\vect x,\vect x^+).
+\end{equation}
+Indeed, take $\vect y=\vect\Delta/\eta$ and let $\eta\vect\lambda$ be the change in the local multipliers~$\vect\nu$.
+The exponential update then gives exactly the desired rates, so $\widetilde{\vect x}=\vect x^+$ and projection does nothing.
+The equality in~\eqref{eq:ewprogress} gives the claim, since $\eta M=D(\vect x,\vect x^+)$ for this update.
+
+When we raise prices uniformly on a cut, the linear gain $\vect b\tran\vect\Delta$ is the shortage times the price increase.
+The cost of moving the prediction is exactly $D(\vect x,\vect x^+)$.
+Even a large move makes progress if its gain exceeds this cost.
+The same identity applies when there are no local equations.
+
+\lesson{Deriving the oracle}
+To select a move we would like to bound its cost before computing the new prediction.
+Any choice of $\vect\lambda$ with positive updated rates leads to the same projected mean at prices $\vect P+\eta\vect y$.
+Indeed, changing $\vect\lambda$ adds a constant to the objective $D(\vect g,\widetilde{\vect x})$ on $\matr C\vect g=\vect h$.
+By Lemma~\ref{lem:projection} applied with the old law $Q[\vect x]$,
+\[
+	\eta M = D(\vect x,\widetilde{\vect x})
+	= D(\vect x,\vect x^+) + D(\vect x^+,\widetilde{\vect x}).
+\]
+The smallest possible $\eta M$ is therefore the exact cost of the move.
+For a simple upper bound, restrict $\eta\norm{\vect a}_\infty$ to at most $1/2$.
+Positivity is then automatic and~\eqref{eq:divergence} gives
+\begin{equation}\label{eq:mixgap}
+	D(\vect x,\vect x^+) \le \eta M
+	= \sum_i\phi(1+\eta a_i) \le \eta^2\norm{\vect a}_2^2 .
+\end{equation}
+The last inequality follows by integrating $\phi'$ to get $\phi(1+v)\le v^2$ for $|v|\le1/2$.
+
+For $\eta\le1/2$, any direction with $\norm{\vect a}_2\le1$ therefore gives $M\le\eta$.
+We impose the stronger condition $\norm{\vect a}_1\le1$ because its dual controls the largest relative change of any one coordinate.
+In a graph it will also let us use a single cut.
+There is a useful analogy with the packing algorithm of Garg and Könemann~\cite[Section~2]{GK}.
+There the weights define lengths and the oracle returns a short path.
+Here the weights define allowances for corrections and the oracle looks for a linear combination of equations that cannot be met within those allowances.
+We therefore seek a direction with large gain $\vect b\tran\vect y$.
+Linear programming duality identifies exactly the obstruction,
+\begin{equation}\label{eq:oracle}
+	\min_{\substack{\matr A\matr X\vect z=\vect b\\\matr C\matr X\vect z=\zerovec}}\norm{\vect z}_\infty
+	=\max_{\norm{\matr X(\matr A\tran\vect y-\matr C\tran\vect\lambda)}_1\le1}\vect b\tran\vect y .
+\end{equation}
+Give the two equations on the left multipliers $\vect y$ and $-\vect\lambda$ and minimize over~$\vect z$.
+The infimum is finite precisely under the constraint on the right.
+The left side measures the smallest relative correction that restores all equations, since the corrected vector is $\vect x+\matr X\vect z$.
+A value below one preserves positivity.
+
+For $0<\tau\le1/2$ and quality $\kappa\ge1$, the oracle may certify that the left side is at most~$\tau$ or return a dual feasible pair of value greater than $\tau/\kappa$.
+Either valid reply is allowed.
+No list of corrections has to be returned.
+
+\begin{algorithm}[htb]
+	\small
+	\caption{Balancing at tolerance $\tau$}\label{alg:balance}
+	\begin{algorithmic}[1]
+		\State $\eta\gets\tau/(2\kappa)$
+		\While{true}
+			\State Ask the oracle at $\vect x=\one/\vect s$ with tolerance $\tau$
+			\If{the oracle certifies a repair}
+				\State \Return the current state
+			\EndIf
+			\State Let $(\vect y,\vect\lambda)$ be the reply and $\vect a\gets-\matr X(\matr A\tran\vect y-\matr C\tran\vect\lambda)$
+			\State $\vect P\gets\vect P+\eta\vect y$ and $\widetilde s_i\gets s_i(1+\eta a_i)$ for all $i$
+			\State Project the law with rates $\widetilde{\vect s}$ onto the local mean equations by Lemma~\ref{lem:projection}
+		\EndWhile
+	\end{algorithmic}
+\end{algorithm}
+
+\begin{theorem}[A comparator for the next call]\label{thm:call}
+	If some comparator has $D(\vect f,\vect x)\le H$ initially, \algorithmref{balance} makes at most $4\kappa^2 H/\tau^2$ updates.
+	At acceptance there exists a comparator of divergence at most $q\tau^2$.
+	Doubling $T,\vect P,\vect s$ and projecting again gives a state at the new scale with comparator divergence at most~$q$.
+\end{theorem}
+\begin{proof}
+	On a failed test the gain $\eta\vect b\tran\vect y$ exceeds $2\eta^2$, and~\eqref{eq:mixgap} bounds the cost by $\eta^2$.
+	By~\eqref{eq:exact-charge} each such test therefore uses more than $\eta^2$ of the initial divergence.
+	This gives the rejection bound~\eqref{eq:mistake}, here $H/\eta^2=4\kappa^2 H/\tau^2$.
+	At acceptance choose a new comparator, the repair $f_i=x_i(1+z_i)$ with $|z_i|\le\tau$.
+	Thus $D(\vect f,\vect x)\le q\tau^2$.
+	After doubling the rates, this same comparator has divergence
+	$\sum_i\phi(2(1+z_i))\le q$, since $2(1+z_i)\in[1,3]$.
+	Projection can only help.
+\end{proof}
+
+Use tolerance $1/2$ at every cost scale.
+Only at the last scale halve it repeatedly if a more accurate certificate is needed.
+Each halving costs at most $16\kappa^2q$ updates.
+For $K$ doublings and $L$ halvings the total is at most
+$16\kappa^2(H+q(K+L))$ updates and $1+K+L$ accepting calls.
+Reusing the initial comparator would have left us with a factor $1/\tau^2$ at the final tolerance.
+By switching comparators, we pay only for the number of halvings.

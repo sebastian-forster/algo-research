@@ -1,4 +1,4 @@
-\subsection{Two ways an arc can be expensive}\label{sec:identity}
+\subsection{The cost of restoring balance}\label{sec:identity}
 
 For the moment give the vertices arbitrary prices~$\vect y$ and fix a positive cost multiplier~$T$.
 Write $x_e=\vect a_e\tran\vect y-Tc_e$.
@@ -30,16 +30,14 @@ Once the flow balances, these losses account for the entire gap to our lower bou
 While it is still unbalanced we also have to account for the residual.
 Indeed, simply letting every arc choose its favorite amount can make the first sum zero even in an infeasible instance.
 
-\paragraph{The price of a repair}
+\lesson{The price of a repair}
 Let $s_e=\min\{f_e,u_e-f_e\}$.
 Suppose a correction $\vect h$ satisfies $\matr A\vect h=-\vect r$ and $|h_e|\le\epsilon s_e$ for $\epsilon\le1$.
 Then $\vect f+\vect h$ is feasible.
 Its loss on each arc increases by at most $\epsilon |x_e|s_e$, at most $\epsilon$ times the original loss.
-This explains our recurring objective.
-We would like each arc to come close to its preferred decision while retaining enough room for a cheap correction.
+Our task is to find trial amounts for which a small repair exists and the right-hand side of~\eqref{eq:common} is small after the repair.
 If the resulting certificate is less than one unit of cost and we round without increasing cost, integrality settles the problem.
 
-We next show how to arrange this in the sequential algorithm.
-The first choice is whether to treat unused capacity as a separate variable.
-Doing so gives a particularly simple price rule.
-In \secref{wide} and \secref{two} the number of prices will matter, and we will return to~\eqref{eq:common} on the original vertices.
+We can generate the trial amounts as predictions in an online learning problem.
+A failed attempt at repair then tells us how to improve the next prediction.
+To see what we need from this interpretation, we first describe the learning problem on its own terms.

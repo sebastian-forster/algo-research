@@ -1,25 +1,38 @@
 \section{Conclusion}\label{sec:end}
 
-An arc can choose its own amount from two prices.
-The difficulty is to coordinate these choices well enough that the last correction costs little.
-We used a bound on this cost to obtain a deterministic $\softO(n^2)$-time algorithm for minimum-cost flow.
-Its two main ingredients have different dependencies on the graph size.
-The deterministic construction of the cuts uses quadratic time up to logarithmic factors.
-Once given the cuts, the deterministic optimization uses only nearly linear time.
+The $n$ balance equations of a minimum-cost flow instance can couple quadratically many choices.
+We used vertex prices to separate these choices and to bound the cost of restoring balance.
+A failed attempt at restoring balance supplies a loss for an exponential-weights algorithm.
+For the deterministic $\softO(n^2)$ bound we used a fixed family of cuts to describe how to change the prices.
+Choosing the cuts takes quadratic time up to logarithmic factors.
+Once we have them, the deterministic optimization takes nearly linear time.
 
-This distinction suggests a specific target for deterministic $\softO(m+n)$ time.
-It would suffice to construct the coordinates of \secref{dense-quality} with polylogarithmic quality and polylogarithmic memberships per vertex in that time.
-Our construction explicitly computes a table indexed by pairs of vertices.
-Even if the exact maximum flows in the cut-matching game were free, that table would still be too expensive on a sparse graph.
-A useful intermediate goal would be to choose the two sides from substantially less information about the distances in Section~\ref{dc-sides}.
+One additional optimization gives prices that describe the entire optimal face.
+By rewarding the first unit sent and the first unit of unused capacity, we can tell whether a bound is tight in every optimum.
+In particular, two parties can read this information from shared vertex prices without exchanging their entire arc lists.
 
+\lesson{Deterministic nearly linear time}
+The remaining obstacle to a deterministic nearly linear implementation of \secref{dense} is the cost of constructing the cuts.
+On an even number $K$ of vertices, choose a bisection and let an adversary add an arbitrary perfect matching across it.
+Repeat until the resulting multigraph has inverse-polylogarithmic edge expansion.
+Can a deterministic cut player achieve this in polylogarithmically many rounds and $\softO(K)$ bit operations in total?
+Our construction in \secref{dense} uses a table indexed by pairs of vertices.
+Even if the matchings were free, that table would be too expensive for sparse graphs.
+
+A positive answer for the ordinary unweighted game of Khandekar, Rao and Vazirani~\cite{KRV09} would give a deterministic $\softO(m+n)$-time minimum-cost flow algorithm for polynomially bounded integer data.
+There are two obstacles to applying such a player directly.
+The vertices of a flow instance have different weights, and an approximate flow may leave some vertices unmatched.
+The proof of Theorem~\ref{thm:cutgame} in Appendix~\ref{sec:cutgame} handles both by representing weights with several copies of a vertex and removing the effect of artificial matching edges by expander pruning.
+The deterministic cut player is the remaining ingredient for this route to nearly linear time.
+
+\lesson{Parallelism and communication}
 In parallel we obtain almost-linear work and $n^{1+o(1)}$ depth on general graphs.
 Face prices let us reduce the depth to $\softO(\sqrt n)$ with nearly linear work on planar graphs.
 On general sparse graphs it remains open here to combine $m^{1+o(1)}$ work with depth $O(m^{1-\mu})$ for some constant $\mu>0$.
-Appendix~\ref{sec:span} shows a limitation of combining many price moves while keeping the normalization fixed.
-Internally disjoint paths of length two and one direct arc already force linearly many moves at a fixed relative scale.
-The second example starts from an exact solution of the preceding scale and asks for a stronger reduction in error.
-Neither example rules out renewing the normalization as the algorithm progresses.
+A natural idea is to move many violating cuts at once.
+Even if we can find the cuts for free, one arc shared by many of them can restrict how far the endpoints can move relative to one another.
+The lengths in \secref{wide} let us relax such restrictions.
+It would be interesting to use the exact cost of a move in~\eqref{eq:exact-charge} to choose larger steps whenever the gain pays for them.
 
 For two owners, the $O(n\log^4 n)$-bit protocol leaves three logarithmic factors between the upper bound and the lower bound for communicating the optimum cost.
 For a network of processors, $\softO(n)$ rounds in Broadcast CONGEST are optimal up to logarithmic factors in the worst case.
@@ -30,21 +43,20 @@ Obtaining fewer rounds on networks of small diameter would require faster local 
 	The earlier work on two-party communication was supported in part by a grant of access to OpenAI models through the ChatGPT for Academic Researchers program.
 \end{acknowledgments}
 
-\clearpage
 \begin{aideclaration}
 	Sebastian Forster initiated and directed this project.
-	He posed the two-party problem with private arcs and emphasized the freedom to compute locally.
-	He suggested using machine learning to predict continuations of the optimization and communicating to validate or revise them.
-	The protocol in \secref{two-predict} uses online learning for a more specific task.
-	It updates predictions of correction widths in response to failed tests.
+	He posed the two-party problem with private arcs, emphasized the power of local computation and proposed batching primal interior-point steps (Appendix~\ref{sec:primal}).
+	He suggested predicting future steps by machine learning and testing the predictions by communication.
+	In \secref{two-predict} the parties use online learning to predict correction widths and update them after failed tests.
 
-	Forster proposed designing the optimization to make the final correction inexpensive and routing small imbalances on a tree.
-	His suggestion to reuse coarse congestion approximators, inspired by Peng's work, motivated the layered tree construction used in Sections~\ref{sec:implementation} and~\ref{sec:wide-cost}.
-	He pointed out the connection to multiplicative weights and asked how the results of Arora, Hazan and Kale apply to the price updates.
-	He proposed replacing sampling by deterministic updates based on probabilities and pursuing a deterministic construction of the cuts.
-	He set the parallel work and depth targets, suggested batching updates and extending the investigation to planar graphs, and proposed transferring the two-party approach to distributed networks.
+	Forster proposed reserving room for a cheap final repair and routing small imbalances on a tree.
+	His suggestion to reuse coarse congestion approximators in the spirit of Peng's work motivated the layered trees of Sections~\ref{sec:implementation} and~\ref{sec:wide-cost}.
+	He proposed deriving the method from multiplicative weights with an oracle, citing Garg and Könemann and Arora, Hazan and Kale.
+	He suggested comparing the price methods across models, leading to the variable radii in the choice of sides and the study of the optimal face.
+	He suggested replacing sampling by deterministic updates based on the sampling probabilities, constructing cuts deterministically and isolating the role of the cut player.
+	He set the parallel work and depth targets and suggested batching updates, studying planar graphs and transferring the protocol to distributed networks.
 
-	OpenAI's ChatGPT models and Codex developed the algorithms and proofs, drawing on the work credited throughout the paper.
-	Their contributions include the deterministic choice of sides and cut construction, the deterministic optimization in fixed coordinates, the analysis of retained tree weights, the adaptation of Wice's randomized updates, the parallel algorithms, the two-party prediction and communication bounds, and the local optimization and scheduling arguments.
-	They wrote the manuscript and produced the figures.
+	OpenAI's ChatGPT models and Codex developed the algorithms and proofs, wrote the paper and produced the figures, drawing on the work credited throughout.
+	Their contributions include the reduction to projected exponential weights, deterministic side selection, cut construction and optimization, the analysis of retained tree weights and the adaptation of Wice's randomized updates.
+	They also developed the parallel algorithms, the two-party predictions and communication analysis, the network optimization and scheduling arguments, the reconstruction of primal steps, the reduction to the cut-matching game and the optimal-face construction.
 \end{aideclaration}

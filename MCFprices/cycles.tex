@@ -19,12 +19,12 @@ Let $b$ be the maximum number of branch vertices in a single block, or zero if t
 	Compute any spanning forest and route the prescribed balances on it by signed amounts $\vect z$ without capacity constraints, rejecting a component with nonzero total demand.
 	Every solution differs from~$\vect z$ by a circulation.
 	The fundamental cycles span all circulations, since we can clear every off-tree entry and no nonzero circulation remains on a forest.
-	Hence changes on the different blocks balance separately.
-	We can solve them independently by prescribing on each block the balances induced by its own restriction of~$\vect z$.
+	Thus it suffices to group edges by fundamental cycles, as in Tarjan and Vishkin~\cite[pp.~865--866]{TarjanV85}.
+	Indeed every circulation then balances separately on each group.
+	A simple cycle cannot meet two groups, since a proper nonempty subset of its edges cannot carry the restriction of its unit circulation.
+	The groups are exactly the blocks, which we can solve independently with the balances induced by~$\vect z$.
 	A bridge has its amount forced.
 
-	Indeed we need only generate equivalence by \emph{fundamental} cycles, as in Tarjan and Vishkin~\cite[pp.~865--866]{TarjanV85}.
-	Otherwise the signed circulation around a simple cycle meeting two blocks would split into nonzero circulations on proper subsets of that cycle, an impossibility.
 	To compute the blocks, create a record for each upward path of length $2^j$ starting at each forest vertex where it exists.
 	Store pointers to the records for its two halves.
 	Use binary ancestors to find the lowest common ancestor of each chord's ends and express its path by $O(\log n)$ records.
@@ -34,27 +34,22 @@ Let $b$ be the maximum number of branch vertices in a single block, or zero if t
 	Unmarked paths impose no identifications.
 	All this takes nearly linear work and polylogarithmic depth by the forest operations in \secref{isolate}.
 
-	Except for bridges every block is connected with minimum degree two.
-	Along a maximal path with degree-two internal vertices, orient the traversal arbitrarily.
-	For the path $v_0,\ldots,v_h$, write $\sigma_i=1$ if arc~$i$ points along the path and $-1$ otherwise.
-	For some common unknown~$x$, balance forces the amount on arc~$i$ to be
-	\[
-		\sigma_i\Bigl(x-\sum_{j=1}^{i-1}d_{v_j}\Bigr),
-	\]
-	where the demands are those of this block.
-	Intersect the resulting intervals for~$x$ and sum the signed costs $\sigma_i c_i$.
+	In each nonbridge block traverse each maximal degree-two path in one of its two directions.
+	For a cycle block break the cycle at one vertex.
+	A circulation changes the signed flow by the same amount~$x$ on every edge of a path.
+	Thus with $\sigma_e=1$ for an arc pointing forward and $-1$ otherwise, the new amount is $z_e+\sigma_e x$.
+	Intersect the intervals $0\le z_e+\sigma_e x\le u_e$ for all its arcs.
 	An empty intersection certifies infeasibility.
-	Translate the resulting interval to start at zero, adjusting the endpoint demands by the known constants.
-	We have one ordinary arc, with an additive cost constant independent of the solution.
-	If the endpoints agree, minimize over the interval locally.
-	For a block that is a cycle, break it at one vertex and use this same rule.
-	Pair incidences at degree-two vertices and use pointer doubling along the resulting paths for both contraction and expansion.
-	This takes polylogarithmic depth and nearly linear work.
+	Otherwise the whole path is one arc with this interval and cost $\sum_e\sigma_e c_e$ per unit of change.
+	The changes must balance at branch vertices.
+	Translate each interval to start at zero and move its lower endpoint into these balance equations.
+	If the two endpoints coincide, minimize over the interval locally.
+	Pair incidences at degree-two vertices and use pointer doubling along the paths for contraction and expansion in nearly linear work and polylogarithmic depth.
 	The compressed graph may have parallel arcs, which the augmented-graph algorithm already handles.
 	All new input magnitudes are polynomial in the original~$n$.
 	A nonbridge block with $k$ edges and $v$ vertices has $k-v+1$ independent cycles and at most $2(k-v)$ branch vertices by the degree sum.
 
-	For clarity about very small subproblems, use the \emph{global} size for the polynomial bounds, the logarithms in the error probabilities and the padding in \algref{select}.
+	For clarity about very small subproblems, use the \emph{global} size for the polynomial bounds, the logarithms in the error probabilities and the padding in \algorithmref{select}.
 	For a fixed $r$ the proof of Theorem~\ref{thm:wide} on a compressed instance with $a$ arcs and $v$ remaining nonisolated vertices now gives
 	$\softO(a v^{1/r}+v m^{1/r})$ work and $\softO(v)$ depth.
 	The scale and isolation parameters use the global size but $\lambda$ and the spanning tree budget use the local counts after augmentation.
@@ -66,19 +61,21 @@ Let $b$ be the maximum number of branch vertices in a single block, or zero if t
 	Since $m<n^2$, this proves the claim.
 \end{proof}
 
-\begin{algorithm2e}[htb]
+\begin{algorithm}[htb]
+	\small
 	\caption{Reducing the number of vertices in the depth bound}\label{alg:compress}
-	Route all balances on a spanning forest without capacity constraints\;
-	Group edges by the marked path records of fundamental cycles\;
-	\ForEach{block in parallel}{
-		Restrict the forest routing to compute the local demands\;
-		Check forced edges and replace degree-two paths by their translated intervals\;
-		Optimize cycles locally and apply \algref{pram} to any remaining instance\;
-		Expand the paths by adding the stored offsets\;
-	}
-	Report any infeasibility, otherwise concatenate the local flows\;
-\end{algorithm2e}
+	\begin{algorithmic}[1]
+		\State Route all balances on a spanning forest without capacity constraints
+		\State Group edges by the marked path records of fundamental cycles
+		\For{each block in parallel}
+			\State Restrict the forest routing to compute the local demands
+			\State Check forced edges and replace degree-two paths by their translated intervals
+			\State Optimize cycles locally and apply \algorithmref{pram} to any remaining instance
+			\State Expand the paths by adding the stored offsets
+		\EndFor
+		\State Report any infeasibility, otherwise concatenate the local flows
+	\end{algorithmic}
+\end{algorithm}
 
 A sparse graph can still have $b=\Theta(n)$.
 For such graphs this reduction leaves the worst-case depth bound unchanged.
-Appendix~\ref{sec:span} gives a limitation of a different approach, shifting all violated cuts at once.

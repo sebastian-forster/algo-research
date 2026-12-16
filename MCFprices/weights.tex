@@ -1,104 +1,80 @@
-\subsection{A multiplicative-weights interpretation}\label{sec:weights}
+\subsection{Refinement by testing the current prices}\label{sec:weights}
 
-Fix a cost scale and write $\vect X=\vect X(\vect P)$, $\vect X^*=\vect X(\vect Y)$ and $\vect r=\matr B\vect X-\vect d$.
-The optimizer knows $\vect X$ and $\vect r$.
-The balanced amounts $\vect X^*$ are available only in the proof.
-We would like to decide how far to raise prices on a set with a shortage.
-Too small a change will waste time, and too large a change can make a denominator vanish.
+We can now use the same learner on the split graph.
+There are no local equations, so projection disappears.
+We need just one more fact.
+A certificate that the current prediction admits a small repair also bounds its distance from the balanced target.
 
-\subsubsection{Learning from an undersupplied set}
+\subsubsection{From a repair to a bound on the error}\label{sec:firstcut}
+Write $\vect X=\vect X(\vect P)$, $\vect X^*=\vect X(\vect Y)$ and $\vect r=\matr B\vect X-\vect d$.
+The vector $-\vect r$ is the shortage vector of \secref{learner}.
+Give each arc undirected weight $X_e$.
+If every cut satisfies
+\[
+	|r(S)|\le\rho C_X(S),\qquad C_X(S)=\sum_{e\in\delta(S)}X_e,
+\]
+then the cut criterion in \secref{flow} gives a repair changing every amount by at most a $\rho$ fraction.
+The argument applies to any linear system admitting such a repair.
 
-Imagine an expert for every possible proposal of nonnegative amounts $\vect f$ on the split arcs.
-A proposal may violate conservation, even at a private vertex.
-If prices change by $\vect\Delta$, reward this proposal by
-$\vect\Delta\tran(\matr B\vect f-\vect d)$.
-For example, raising the prices of an undersupplied set rewards proposals in proportion to their excess net inflow there.
-If we restricted the experts to feasible flows the reward would always be zero.
+\begin{lemma}\label{lem:pricecoarea}
+	Let $\vect X$ and $\vect X^*$ be positive vectors of length $q$ such that
+	$1/\vect X-1/\vect X^*$ lies in the row space of $\matr B$.
+	If $\matr B\vect f=\matr B\vect X^*$ and $|f_e-X_e|\le\rho X_e$ for all $e$, where $0\le\rho<1$, then
+	\[
+		\gap(\vect X,\vect X^*)\le q\rho^2/(1-\rho).
+	\]
+\end{lemma}
+\begin{proof}
+	Put $v_e=X_e/X_e^*$ and $J=\gap(\vect X,\vect X^*)$.
+	We can replace the target by the repaired vector in the second factor below since their difference lies in the kernel of~$\matr B$.
+	Consequently
+	\[
+		J=\langle 1/\vect X-1/\vect X^*,\vect X^*-\vect X\rangle
+		=\langle 1/\vect X-1/\vect X^*,\vect f-\vect X\rangle
+		\le\rho\sum_e|v_e-1|.
+	\]
+	Writing $L=\sum_e|v_e-1|$ and applying Cauchy--Schwarz gives
+	\[
+		L^2\le\biggl(\sum_e\frac{(v_e-1)^2}{v_e}\biggr)\sum_e v_e
+		\le J(q+L)\le\rho L(q+L).
+	\]
+	Thus $L\le q\rho/(1-\rho)$ and the claim follows.
+\end{proof}
 
-At prices~$\vect P$, let the proposals on each arc be independent exponential random variables with rates $s_e=Tc_e-\col e\tran\vect P$.
-The resulting distribution $Q_{\vect P}$ has mean $\vect X$.
-Multiplying its density by the exponential of the reward changes the rate on arc~$e$ to $s_e-\col e\tran\vect\Delta$ after normalization.
-That is precisely the distribution at the new prices.
-In this sense the reciprocal rule is continuous Hedge, the exponential update of Arora, Hazan and Kale (AHK)~\cite[Equation~(2.6)]{AroraHK12}.
-The algorithm just computes the means.
-It never samples a proposal.
-For the general connection to exponential families and mirror descent see van der Hoeven et al.~\cite[Theorem~4]{HoevenEK18}.
+The row-space condition follows by subtracting the two rate formulas in~\eqref{eq:response}.
+The bound is tight even for one equation fixing one variable, with $X^*=(1-\rho)X$.
 
-The logarithm of the accumulated normalization factor from $\vect P_0$ to $\vect P$ is
+\lesson{The decrease on a failed test}
+To analyze the cost of the tests, take the comparator of mean~$\vect X^*$.
+It is useful to express its divergence by a function of the prices that we can evaluate without knowing the target.
+Up to an additive constant this function is
 \begin{equation}\label{eq:normalizer}
 	V(\vect P)=\sum_e\log\frac{X_e(\vect P)}{X_e(\vect P_0)}
 	-\vect d\tran(\vect P-\vect P_0).
 \end{equation}
-For two probability laws $Q,R$, their relative entropy is
-$\KL(Q\Vert R)=\mathbb E_Q\log(dQ/dR)$.
-The expected reward under $Q_{\vect Y}$ vanishes because its mean balances.
-Taking the expected logarithm of the density ratio thus gives
+This is also the accumulated log normalizer of the learner.
+Multiplying the initial density by $\exp((\vect P-\vect P_0)\tran(\matr B\vect z-\vect d))$ and integrating gives $\exp V(\vect P)$.
+Expanding~\eqref{eq:divergence} and using $\matr B\vect X^*=\vect d$ gives
 \[
-	V(\vect P)-V(\vect Y)=\KL(Q_{\vect Y}\Vert Q_{\vect P}),\qquad
-	J(\vect P)=\KL(Q_{\vect Y}\Vert Q_{\vect P})+\KL(Q_{\vect P}\Vert Q_{\vect Y}).
+	V(\vect P)-V(\vect Y)=D(\vect X^*,\vect X),\qquad
+	J(\vect P)=D(\vect X^*,\vect X)+D(\vect X,\vect X^*).
 \]
-For the second identity, one exponential coordinate contributes the ratio of the means minus one minus the logarithm of that ratio.
-Adding both directions cancels the logarithms.
-Thus the symmetric error in the scale argument has a natural interpretation.
+In particular, at the beginning of a refinement the first difference is at most~$G$.
 
-\subsubsection{One weight per arc}
-
-The continuum of proposals has unbounded rewards.
-We can use just one weight per split arc and bounded feedback.
-Let $\omega_e=m_e/X_e$ be the current denominator divided by the midpoint denominator, and let $h_e=-X_e\col e\tran\vect\Delta$.
-An additive change of prices now gives the linear rule in AHK Figure~1~\cite{AroraHK12},
-\[
-	\omega_e^+=\omega_e(1+h_e),\qquad X_e^+=X_e/(1+h_e).
-\]
-Why measure the denominator relative to the midpoint?
-Because $\matr B\vect m=\vect d$, the two weighted sums below measure exactly the imbalance in the direction of the move,
-\begin{equation}\label{eq:vote}
-	\langle\onesvec-\vect\omega,\vect h\rangle
-	=-(\matr B\vect X-\matr B\vect m)\tran\vect\Delta
-	=-\vect r\tran\vect\Delta .
-\end{equation}
-An undersupplied set gives positive gain when we raise its prices.
-
-Put $\phi(s)=s-1-\log s$ and $U(\vect\omega)=\sum_e\phi(\omega_e)$.
-Expanding $\sum_e\omega_e=T\vect c\tran\vect m-\vect d\tran\vect P$ shows that $U$ and $V$ differ by a constant.
-The total weight matters.
-Normalizing it away would discard the term that accounts for the prescribed demands.
-For $\norm{\vect h}_\infty\le1/2$, the elementary product-of-weights calculation gives
-\begin{align}
+For a price change $\vect\Delta$ let $h_e=-X_e\col e\tran\vect\Delta$ be the relative change of the denominator.
+The shortage is $-\vect r$ and the ratio of the old mean to the new one on arc~$e$ is $1+h_e$.
+Thus~\eqref{eq:exact-charge} gives the exact decrease whenever the new denominators are positive.
+If also $\norm{\vect h}_\infty\le1/2$, we obtain
+\begin{equation}\label{eq:gain}
 	V(\vect P)-V(\vect P+\vect\Delta)
-	&=-\vect r\tran\vect\Delta-\sum_e\big(h_e-\log(1+h_e)\big)\notag\\
-	&\ge -\vect r\tran\vect\Delta-\norm{\vect h}_2^2 .\label{eq:gain}
-\end{align}
-The inequality follows by integration.
-Appendix~\ref{sec:blackbox} obtains the bound we need directly from AHK Theorem~2.4 by introducing one zero-cost expert.
+	= -\vect r\tran\vect\Delta - \sum_e\phi(1+h_e)
+	\ge -\vect r\tran\vect\Delta - \norm{\vect h}_2^2
+\end{equation}
+by the same quadratic estimate as in~\eqref{eq:mixgap}.
 
-\subsubsection{A sufficient bound on the shortages}\label{sec:firstcut}
+On the split graph we recover the linear multiplicative update of Arora, Hazan and Kale~\cite[Figure~1]{AroraHK12}.
+Give arc~$e$ weight $\omega_e=m_e/X_e$, where $m_e$ is its midpoint amount.
+Since $X_e^+=X_e/(1+h_e)$, the new weight is $\omega_e^+=\omega_e(1+h_e)$.
+The exponential-weights formulation also explains how to preserve local equations by projection.
 
-Use the current amount on each split arc as its undirected weight.
-Write $C_X(S)=\sum_{e\in\delta(S)}X_e$ and $r(S)=\sum_{v\in S}r_v$.
-A shortage is $-r(S)$.
-Complementing the set reverses its sign.
-As in Li and Wice~\cite[Section~4]{LiW26}, look for a large shortage relative to the total crossing weight.
-
-\begin{lemma}\label{lem:pricecoarea}
-	If $|r(S)|\le\rho C_X(S)$ on every cut, then $J(\vect P)\le\rho^2(2D+J(\vect P))$.
-\end{lemma}
-\begin{proof}
-	Write $\vect b=\vect P-\vect Y$ and $v_e=X_e/X_e^*$.
-	Subtracting the two reciprocal formulas gives $X_e\col e\tran\vect b=v_e-1$.
-	Hence $\vect b\tran\vect r=\sum_e(v_e-1)^2/v_e=J$.
-	Sort the entries of $\vect b$ and write it as a constant plus the sum of its upper level set indicators times successive gaps, as in \figref{levels}.
-	The residual sums to zero.
-	Each arc crosses gaps totaling the absolute difference at its endpoints.
-	Consequently
-	\[
-		J\le\rho\sum_e X_e|\col e\tran\vect b|
-		=\rho\sum_e |v_e-1|\le\rho\sqrt{J\sum_e v_e}.
-	\]
-	Now $\sum_e v_e\le J+2D$.
-	Square and cancel $J$ if it is positive.
-\end{proof}
-
-\input{levels}
-\input{treetest}
 \input{first}

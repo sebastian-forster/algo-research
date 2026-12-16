@@ -1,14 +1,20 @@
 \begin{abstract}
-	We study exact minimum-cost flow in several models of computation.
-	In the sequential, single-processor setting, we give a deterministic algorithm using $\softO(n^2)$ bit operations on simple directed graphs with $n$ vertices and polynomially bounded integer data.
-	In each refinement we construct a family of cuts to serve as coordinates for changes in vertex prices.
-	Given these cuts, the optimization takes deterministic nearly linear time.
+	We give a deterministic algorithm for exact minimum-cost flow that uses $\softO(n^2)$ bit operations on simple directed graphs with $n$ vertices and polynomially bounded integer data.
+	On dense graphs this matches the input size up to logarithmic factors.
+	The algorithm constructs a family of cuts and uses them as coordinates for adjusting vertex prices.
+	Once these cuts are given, the optimization takes deterministic nearly linear time.
 
-	On general graphs with $m$ arcs, a randomized arithmetic PRAM algorithm uses $m^{1+o(1)}$ work and $n^{1+o(1)}$ depth after isolated vertices are removed.
-	On planar graphs a randomized word PRAM algorithm uses $\softO(n)$ work and $\softO(\sqrt n)$ depth.
+	We also study the parallel and communication complexity of minimum-cost flow.
+	For graphs with $m$ arcs and no isolated vertices, we give a randomized arithmetic PRAM algorithm with $m^{1+o(1)}$ work and $n^{1+o(1)}$ depth.
+	For planar graphs we obtain $\softO(n)$ work and $\softO(\sqrt n)$ depth on a word PRAM.
 	Both algorithms are always correct, and the bounds hold with high probability.
 
-	Two parties holding disjoint arc sets can compute a common integral optimum deterministically with $O(n\log^4 n)$ bits of communication, each learning the flow on its own arcs.
-	Even the cost alone requires $\Omega(n\log n)$ bits with bounded error.
+	In the two-party communication model, we give a deterministic protocol for minimum-cost flow using $O(n\log^4 n)$ bits of communication and polynomial local computation.
+	The demands are public and the arcs may be partitioned arbitrarily between the parties.
+	Each party recovers its part of an integral optimum, or both parties learn that the instance is infeasible.
+	Even computing the optimal cost with bounded error requires $\Omega(n\log n)$ bits.
 	In Broadcast CONGEST we give a deterministic $\softO(n)$-round algorithm.
+
+	In all five settings we can compute prices within the same asymptotic bounds on feasible inputs.
+	For each positive-capacity arc, the prices tell us whether every optimum leaves it empty, every optimum fills it, or neither.
 \end{abstract}

@@ -1,22 +1,6 @@
 \begin{figure}[htb]
 	\centering
-	\begin{tikzpicture}[drawing,x=1.04cm,y=.73cm]
-		\draw[network] (0,0)--(2,0)--(4,0);
-		\foreach \x/\name in {0/u,2/z,4/v}{
-			\node[site] at (\x,0) {$\name$};
-		}
-		\node[above,network] at (1,.08) {$o_1$};
-		\node[above,network] at (3,.08) {$o_2$};
-		\draw[tick,-{Stealth}] (4.65,0)--(5.65,0);
-		\draw[network] (6.4,0)--(8.7,0)--(11,0);
-		\draw[change,-{Stealth}] (8.62,.12)--(8.62,1.35);
-		\draw[change,-{Stealth}] (8.78,1.35)--(8.78,.12);
-		\node[site] at (8.7,1.67) {$z$};
-		\fill[network] (8.7,0) circle (2.2pt);
-		\node[site] at (6.4,0) {$u$};
-		\node[site] at (11,0) {$v$};
-		\node[change,right] at (9.13,1.12) {Cancels};
-	\end{tikzpicture}
+	\includegraphics[page=7,alt={Replacing a path by a walk adds a detour to z and back. The two opposite traversals cancel.}]{diagrams.pdf}
 	\caption{The path through $z$ becomes a walk visiting $z$ and coming back.
 		The two orange terms cancel before we expand into the next tree.
 		We still add both old offsets with their path signs.}

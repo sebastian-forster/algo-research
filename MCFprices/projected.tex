@@ -1,0 +1,220 @@
+\subsection{A price at each original vertex}\label{sec:flow}
+
+Return to the directed flow problem.
+In this subsection write $\matr B$ for the original incidence matrix, positive at the head, to distinguish it from the matrix of the lifted program in \secref{learner}.
+Write $m_0$ for the input arc count and $m$ for the number of arcs of positive capacity.
+Handle $m=0$ directly.
+The arc $s\to v$ in \figref{first} has to be saturated.
+A comparator at that flow would have a zero coordinate for its unused capacity.
+We therefore allow the amount on arc~$e$ to lie in $[-\delta,u_e+\delta]$.
+Section~\ref{sec:round} will remove this allowance for integral data.
+If the original instance is feasible and $\delta>0$, there is now a strictly interior comparator even on arcs that must be saturated in every original solution.
+
+\lesson{One local equation per arc}
+Represent the amount $x_e$ by two positive means
+\[
+	l_e=x_e+\delta,\qquad r_e=u_e+\delta-x_e,\qquad
+	l_e+r_e=U_e:=u_e+2\delta.
+\]
+Use the program of Section~\ref{sec:learner} on the $q=2m$ coordinates $(\vect l,\vect r)$.
+In the notation of \secref{learner}, take $\matr C=(\matr I\ \matr I)$, $\matr A=(\matr B\ \mathbf 0)$ with a zero second block, and cost vector $(\vect c,\zerovec)$.
+The local equations fix the pair sums.
+The remaining equations are $\matr B\vect l=\vect d+\matr B(\delta\one)$, and the objective is $\vect c\tran\vect l$ up to a constant.
+In this subsection $\vect x$ denotes the signed arc amounts and the learner predicts the pair $(\vect l,\vect r)$.
+The difference of the two rates in a pair is independent of the local multiplier,
+\begin{equation}\label{eq:box-response}
+	1/l_e-1/r_e=Tc_e-(\matr B\tran\vect P)_e=:p_e .
+\end{equation}
+The left side decreases continuously from $+\infty$ to $-\infty$.
+Thus every price vector determines a unique local projection.
+The sign of $p_e$ tells us which mean is smaller.
+For $w_e=\min(l_e,r_e)$ solve the quadratic to obtain
+\[
+	w_e=\frac{2U_e}{2+U_e|p_e|+\sqrt{4+U_e^2p_e^2}}.
+\]
+Take $l_e=w_e$ if $p_e\ge0$ and $r_e=w_e$ otherwise.
+This computes the projection after an update or a doubling directly from the prices.
+
+\begin{figure}[htb]
+	\centering
+	\includegraphics[page=15,alt={The flow lies nearer the extended lower bound. The repair interval extends half this shorter distance in each direction.}]{diagrams.pdf}
+	\caption{A single arc with $l_e<r_e$.
+		Changing its amount adds to one mean and subtracts from the other.
+		The shorter distance therefore determines the relative repair.
+		The two extensions of length~$\delta$ are exaggerated.}
+\end{figure}
+
+\lesson{The oracle on the original graph}
+A relative repair is exactly a correction $\matr B\vect\Delta=\vect d-\matr B\vect x$ with $|\Delta_e|\le\tau w_e$.
+On the dual side, put $t_e=(\matr B\tran\vect y)_e$.
+Minimizing over the local multiplier gives
+\[
+	\min_{\lambda_e}\big(l_e|t_e-\lambda_e|+r_e|\lambda_e|\big)
+	=w_e|t_e|.
+\]
+Choosing $0$ or $t_e$ puts the entire coefficient on the smaller mean.
+
+Write $\vect b=\vect d-\matr B\vect x$ and $W(S)=\sum_{e\in\delta(S)}w_e$.
+Reject any weak component of nonzero total demand.
+Identify one representative per remaining component into a common root, adding their demands.
+The old root equations follow by summing the other balances in each component.
+A direction with zero weighted difference on every arc is now constant.
+It has zero gain, so the maximum in~\eqref{eq:oracle} is
+\[
+	\max_{S:W(S)>0}\frac{b(S)}{W(S)} .
+\]
+Indeed, sort the entries of~$\vect y$ and express it as a constant plus nonnegative multiples of indicators of upper level sets.
+The constant contributes zero to $\vect b\tran\vect y$.
+Each arc crosses levels of total height $|t_e|$, as illustrated in \figref{levels}.
+Thus some level set is at least as good as the direction.
+Conversely a cut gives the normalized direction $\one_S/W(S)$.
+
+\input{levels}
+An exact threshold test needs only one maximum flow with undirected capacities $\tau w_e$ and imbalance~$\vect b$.
+Connect a source to each vertex with $b_v<0$ by an arc of capacity $-b_v$, and each vertex with $b_v>0$ to a sink by an arc of capacity $b_v$.
+A saturating flow is a repair, and otherwise the sink side of a minimum cut has shortage greater than its allowance.
+A failed cut with $b(S)>(\tau/\kappa)W(S)$ increases all prices on~$S$ by $\eta/W(S)$.
+An upper bound can replace $W(S)$ if the oracle guarantees the ratio using that same bound.
+This adapts the ratio test of Li and Wice~\cite[Section~4]{LiW26}, now obtained by eliminating the local multipliers.
+
+\subsubsection{Starting without a feasible flow}\label{sec:start}
+
+Assume integral data.
+Let $U=\max_e U_e$, $C_0=\max(1,\max_e|c_e|)$ and set
+\[
+	\delta=1/(4m),\qquad T_0=1/(U C_0),\qquad
+	H_0=q\bigl(3+\lceil\log_2(U/\delta)\rceil\bigr).
+\]
+Start at $\vect P=\zerovec$.
+Since $|T_0c_e|\le1/U_e$, equation~\eqref{eq:box-response} gives $w_e\ge U_e/3$.
+For any feasible original flow each of its two lifted coordinates therefore has ratio to its trial mean between $\delta/U$ and $3$.
+Thus the initial divergence is at most~$H_0$.
+
+\begin{algorithm}[htb]
+	\small
+	\caption{Exact minimum-cost flow with an implicit repair oracle}\label{alg:flow}
+	\begin{algorithmic}[1]
+		\State Set $\vect P=\zerovec$, $T=T_0$, $\tau=1/2$ and $H=H_0$
+		\While{true}
+			\State Use~\eqref{eq:box-response} and run Algorithm~\ref{alg:balance} with budget $4\kappa^2 H/\tau^2$ updates
+			\If{another update is requested beyond budget}
+				\State \Return infeasible
+			\EndIf
+			\If{$T<4m$}
+				\State Double $T$ and $\vect P$ and set $H=q$
+			\Else
+				\If{$\tau\le1/(16m)$}
+					\State \textbf{break}
+				\EndIf
+				\State Set $H=q\tau^2$ and halve $\tau$
+			\EndIf
+		\EndWhile
+		\State Recover and round a flow by Section~\ref{sec:round}
+	\end{algorithmic}
+\end{algorithm}
+
+A call stops as soon as the oracle certifies a repair.
+If the budget is exhausted and the oracle still requests a change, we have proved infeasibility.
+If an original feasible flow exists, the initial promise holds and Theorem~\ref{thm:call} restores it after each call.
+Every accepting certificate used by the proof concerns the enlarged box.
+
+\subsubsection{The final repair and the original bounds}\label{sec:round}
+
+We have a certificate at tolerance $\tau\le1/(16m)$, but we have no list of corrections.
+We need only one balanced vector $\vect f$ with
+\begin{equation}\label{eq:goal}
+	|f_e-x_e|\le w_e/2\qquad\text{for all arcs }e .
+\end{equation}
+
+\lesson{Recovering the amounts}
+Take the least nonnegative integer $j$ such that $2^{-j}\le\min_e w_e/(16m)$.
+Round each $x_e$ down to a multiple of $2^{-j}$.
+Let $\vect z$ be the result.
+For every cut~$S$,
+\[
+	|(\vect d-\matr B\vect z)(S)|\le W(S)/(8m).
+\]
+The two contributions are the certified imbalance and the rounding error on crossing arcs.
+Build a maximum spanning tree with weights $w_e$ and route $\vect d-\matr B\vect z$ on the tree.
+For a tree edge~$i$, every edge crossing its fundamental cut has weight at most $w_i$ by the exchange property.
+The correction is at most $w_i/8$, so~\eqref{eq:goal} holds.
+The balances are integral and the result remains on the grid.
+
+\lesson{One certificate for both cost and feasibility}
+Write $[a]_+=\max(a,0)$ and use the final reduced costs $p_e$ of~\eqref{eq:box-response}.
+For any amount vector $\vect g$ define
+\[
+	L(\vect g)=\sum_e\left(
+		[-g_e]_+ + [g_e-u_e]_+
+		+\frac{[p_e]_+[g_e]_+ + [-p_e]_+[u_e-g_e]_+}{T}
+	\right).
+\]
+The first two terms measure violations of the original bounds.
+Inside those bounds the remaining terms measure exactly the loss relative to the cheapest independent choices at prices $\vect P/T$.
+They bound the excess cost of a balanced flow over the optimum because the sum of the price terms is fixed by balance.
+
+For $\vect f$ satisfying~\eqref{eq:goal}, the violation on each arc is at most $\delta$.
+When $p_e\ge0$, we have $[f_e]_+\le 3l_e/2$ and $p_e l_e\le1$.
+When $p_e<0$, use $[u_e-f_e]_+\le3r_e/2$ and $|p_e|r_e\le1$.
+Consequently
+\[
+	L(\vect f)\le m\delta+\frac{3m}{2T}\le\frac58<1.
+\]
+
+\lesson{Removing one bit at a time}
+The function $L$ is affine on the product of the intervals $[\lfloor f_e\rfloor,\lceil f_e\rceil]$ since all breakpoints are integers.
+Apply the bit rounding of Cohen~\cite[Proposition~5.3]{Cohen95} with these slopes.
+At denominator $2^j$ with $j>0$, arcs with odd numerator have even undirected degree at every vertex.
+Decompose them into closed tours.
+On each tour change the amounts by $2^{-j}$ with signs given by the cheaper traversal.
+This preserves balance, stays in the same intervals and removes the last bit.
+The resulting integral vector has $L<1$.
+One violated capacity or lower bound would contribute at least one.
+Thus it is feasible, and its cost is optimal by integrality.
+
+This rounding certificate applies more generally to totally unimodular equality systems with integral right sides and integral boxes.
+One can minimize the affine restriction over the floor and ceiling box and take an integral vertex.
+The graph structure gives the efficient implementation above.
+
+It remains to implement the oracle.
+An exact maximum flow at each step would require solving a special case of the very problem we started with.
+By allowing a loss in the ratio we can replace this computation by a list of tests on a tree.
+
+\input{treetest}
+To apply this construction, use the weights $w_e$ of the projected algorithm and take $D$ of order $m_0+n$ after the isolated-vertex scan of \secref{results}.
+If there are fewer than $D$ active edges, pad the oracle graph to this size with unit leaves of zero residual at the common root.
+Every original cut extends at no extra cost by keeping the leaves with the root.
+Conversely, deleting leaves can only decrease the weight of a cut without changing its shortage.
+Apply Lemma~\ref{lem:test} with residual $\vect b$ and threshold $\tau/A$.
+If all tests pass,~\eqref{eq:oracle} certifies a repair.
+Otherwise orient the failed cut so that $b(S)>0$ and use the direction $\one_S/C_i$.
+Since $W(S)\le C_i$, this gives a valid oracle with $\kappa=A$.
+
+\lesson{The first running time bound}
+The only remaining prerequisite for the tree construction is a polynomial range of weights.
+Assuming the original instance is feasible, fix one feasible flow and keep its lifted vector $\vect f$ for the whole argument.
+In particular, keep it even after Theorem~\ref{thm:call} switches to a new comparator.
+Its divergence $D_f$ decreases on every move by~\eqref{eq:ewprogress}.
+Doubling and projecting give
+\[
+	D_f^+\le D_f+\sum_i s_i f_i-q\log 2\le3D_f+2q
+\]
+since $t\le2(\phi(t)+1)$.
+With $K$ doublings the divergence is at most $R=3^K(H_0+q)$.
+Thus every rate is at most $2(R+1)/\delta$ since $f_i\ge\delta$.
+Put $\Lambda=2(R+1)/\delta$.
+All current widths $w_e$ are at least $1/\Lambda$ whenever the original instance is feasible.
+Both $\Lambda$ and $U$ are polynomial in $D$.
+If the algorithm encounters a smaller width when initializing or refreshing an edge, it can report infeasibility.
+
+With polynomially bounded integer data, both the number of doublings and the number of halvings are logarithmic.
+Thus \algorithmref{flow} makes $O(A^2 m\log(2m U C_0))$ changes and only logarithmically many additional tests.
+Rebuilding the tree each time gives $m_0^{2+o(1)}$ deterministic arithmetic operations since $D=O(m_0)$ after the scan.
+
+\lesson{Maintaining the cut tests}
+One can also use the dynamic minimum-ratio cut structure of van den Brand et al.~\cite[Theorem~5.4 of the full version]{BrandCKLMPGS24}.
+A price change may affect many arcs, but we need only approximate their amounts and widths.
+Following Li and Wice~\cite[Theorem~13]{LiW26}, we can store these quantities until the structure reports a sufficiently large change in the price difference across an arc.
+The stored contributions of internal arcs still cancel in every cut test.
+The key to bounding the work is then to control the total number of reports.
+We pursue the approach based on trees below because it will also be useful in parallel.

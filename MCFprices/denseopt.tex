@@ -1,21 +1,21 @@
 \subsection{Deterministic refinement in fixed coordinates}\label{sec:detopt}
-Consider the mirror update in \secref{random}.
-Conditional on a cut step, coordinate~$i$ is selected with probability $\ell_i/\sum_j\ell_j$.
-Its increment to $\vt\theta = \nabla\Phi(\vt z)$ is $-\alpha\bar g_i(\sum_j\ell_j)/\ell_i$.
-In the conditional mean the probability cancels the inverse probability, leaving the vector $-\alpha\bar{\vt g}$.
-We will apply this vector at every step.
-There will be no random arc steps either.
+We can read off a deterministic update from the cut step in \secref{random}.
+Conditional on taking that step, the expected increment to $\vt\theta=\nabla\Phi(\vt z)$ is
+\[
+	\sum_i\frac{\ell_i}{\sum_j\ell_j}
+		\left(-\alpha\bar g_i\frac{\sum_j\ell_j}{\ell_i}\right)\vect e_i
+	=-\alpha\bar{\vt g}.
+\]
+This suggests applying the whole vector at every step.
+We will have to account for the work of updating all coordinates and for the error previously controlled by the random arc steps.
 
-A single cut can cross every arc.
-Applying all the increments seems even more expensive, until we consider what happens between changes of the stored derivatives.
-As long as $\bar g_i$ stays fixed, $\theta_i$ is affine in the step number.
-We can advance it by any number of steps in constant time.
-The difficulty is to let each arc keep its contribution to the derivative fixed for long enough.
-We will predict how its drop changes, use this prediction to correct the stored derivative, and bound the cost of a prediction error over the whole interval until the next correction.
+Both tasks depend on how long an arc can keep its contribution to the stored derivative fixed.
+While $\bar g_i$ stays fixed, $\theta_i$ is affine in the step number, so we can advance it by any number of steps in constant time.
+To make these intervals long we predict how each drop changes and correct the stored derivative accordingly.
+We will bound the cost of a prediction error over the whole interval until the next correction.
 
-The argument works for a sparse matrix with one row per arc and one column per cut.
-We state it independently of the construction of the cuts.
-Write $j(p) = 1/(1 - p)$ for $p < 1$, applied entrywise to vectors.
+The argument only uses a sparse matrix with one row per arc and one column per cut.
+As before, $j(p)=1/(1-p)$ for $p<1$, applied entrywise to vectors.
 
 \begin{theorem}[Deterministic refinement in fixed coordinates]\label{thm:fixedcoord}
 	Let $\MM$ have at most~$D$ rows, $c$ columns, at most~$s$ nonzeros per row and absolute column sums at most one.
@@ -55,39 +55,34 @@ Here $\vt v_*$ represents that change in full.
 We will move the comparison point slightly toward the origin in the proof.
 
 \subsection{Updating all coordinates at once}\label{sec:do-method}
-We first describe the trajectory one step at a time.
-The implementation in \secref{do-time} will skip directly between changes of the stored derivatives.
+It helps to separate the trajectory from the cost of computing it.
+For now we can afford to visit every coordinate at every step.
+In \secref{do-time} we will recover the same output by jumping between changes of the stored derivatives.
 
-\subsubsection{The mirror point and the time scales}
-As in \secref{random}, $\vt x$ gives the actual prices and $\vt z$ is the mirror point.
-We use the same piecewise quadratic variant of Wice's signed entropy mirror~\cite[Section~4]{Wice26}.
-Write $\Phi(\vt z) = \sum_i\varphi(z_i)$, where $\varphi(0) = \varphi'(0) = 0$ and the derivative is continuous with
-\[
-	\mu(z) = 1 + |z|/t,\qquad
-	\varphi''(z) = 2^{-l}\quad\text{for }2^l \le \mu(z) < 2^{l + 1}
-\]
-away from breakpoints.
-Define $\vt z$ by $\nabla\Phi(\vt z) = \vt\theta$.
-As $\theta_i$ increases from $lt$ to $(l + 1)t$ for $l \ge 0$, the quantity $\mu(z_i)$ doubles linearly.
-Negative values are handled by reflection.
+We keep the price coordinates $\vt x$, mirror point $\vt z$ and scores $\vt\theta=\nabla\Phi(\vt z)$ of \secref{random}.
+Recall that in our piecewise quadratic version of Wice's mirror~\cite[Section~4]{Wice26}, $\mu(z_i)=1+|z_i|/t$ doubles linearly as $|\theta_i|$ increases from $lt$ to $(l+1)t$ for any integer $l\ge0$.
 This is the multiplicative part of the update.
-The corresponding distance is closely related to the relative entropy potential in the multiplicative weights analysis of Arora, Hazan and Kale~\cite[Theorem~2.4]{AroraHK12}.
+The curvature comparison in \secref{random} lets us bound the movement of these coordinates by the same entropy estimate.
 
 We divide time into $T$ small steps called ticks, with $T$ a power of two.
 At tick~$k$, we update $\vt\theta$ by the full vector of stored derivatives and obtain $\vt z_{k + 1}$.
 Using the mirror point after its update is related to the implicit Euler step of Diakonikolas and Orecchia~\cite[Eq.~(8)]{DiakonikolasO18}.
 Here the stored derivatives are known before the step, so the update is explicit.
+
+An arc may keep its old slope for many ticks.
+To assess the error on such an interval we need information about the motion of the mirror point over the entire interval.
+Different arcs will be inspected at different times, so we do not know in advance which intervals will matter.
 We modify the direction toward $\vt z_{k + 1}$ by adding the change in~$\vt z$ since the start of the current block, for each of the block lengths $1,2,4,\ldots,T$.
 Write $d = 1 + \log_2 T$ and $a_l(k) = 2^l\lfloor k/2^l\rfloor$ for $0 \le l < d$.
 Our recommendation is
 \begin{equation}\label{eq:do-play}
 	\vt y_k = \vt z_{k + 1} + \sum_{l = 0}^{d - 1}(\vt z_{k + 1} - \vt z_{a_l(k)}) .
 \end{equation}
-Each difference adds a nonnegative term to the progress estimate at the end of its block.
+Each block adds a nonnegative term to the progress estimate at the end of its block.
 Together these terms will control the change in the recommendation over \emph{any} interval between two evaluations of an arc.
 The algorithm need never compute the progress estimate.
 
-\paragraph{Parameters}
+\lesson{Parameters}
 We give generous powers to separate the estimates.
 Use $N = 2^h$ from Theorem~\ref{thm:fixedcoord}.
 Let $L$ be the least power of two at least $\max\{2^{30},h,s,R,c/D\}$.
@@ -102,7 +97,7 @@ Only the logarithm of the number of ticks will matter for the implementation.
 For $A_k = 1 + k\alpha/2$ put $\beta_k = \alpha/A_{k + 1}$.
 This slowly varying interpolation rate will give simple integer weights in the output.
 
-\subsubsection{A stored slope and two rules for refreshing it}
+\lesson{Updating the stored slopes}
 The algorithm keeps a slope for each row.
 Row~$e$ contributes its slope times $M_{ei}$ to the derivative in coordinate~$i$.
 We use the penalty near the pole from Wice~\cite[Section~3.3]{Wice26}, with the parameters above.
@@ -148,22 +143,25 @@ We call this second rule the coordinate clock.
 A coordinate can keep a single increasing sum for all its incident rows.
 The timer alone would use the speed predicted at the start, even if a coordinate subsequently grew much larger.
 The clock bounds the resulting movement.
-\algref{do-tick} specifies the full trajectory.
+\algorithmref{do-tick} specifies the full trajectory.
 Its quadratic output weights will let us compute an average without visiting every tick.
 
-\begin{algorithm2e}[htb]
+\begin{algorithm}[htb]
+	\small
 	\caption{The trajectory that we will compute implicitly}\label{alg:do-tick}
-	$\vt x_0 = \vt z_0 = \vt\theta_0 = \zerovec$ and all rows are due\;
-	\For{$k = 0,\ldots,T - 1$}{
-		Refresh every due row by~\eqref{eq:do-slope} and reset its timer and thresholds~\eqref{eq:do-clock}\;
-		$\bar{\vt g}_k \gets \MM\tran\bar{\vt f}'-\vt b$\;
-		$\vt\theta_{k + 1} \gets \vt\theta_k - \alpha\bar{\vt g}_k$ and $\vt z_{k + 1} \gets (\nabla\Phi)^{-1}(\vt\theta_{k + 1})$\;
-		Form $\vt y_k$ by~\eqref{eq:do-play} and set $\vt x_{k + 1} \gets (1 - \beta_k)\vt x_k + \beta_k\vt y_k$\;
-		Mark rows due at $k + 1$ by their timers and~\eqref{eq:do-clock}\;
-	}
-	$B \gets 2/\alpha$, \quad $P_k \gets (B + k - 1)(B + k)$\;
-	\Return $\bar{\vt x} = \sum_{k < T} P_k\vt x_k/\sum_{k < T}P_k$\;
-\end{algorithm2e}
+	\begin{algorithmic}[1]
+		\State $\vt x_0 = \vt z_0 = \vt\theta_0 = \zerovec$ and all rows are due
+		\For{$k = 0,\ldots,T - 1$}
+			\State Refresh every due row by~\eqref{eq:do-slope} and reset its timer and thresholds~\eqref{eq:do-clock}
+			\State $\bar{\vt g}_k \gets \MM\tran\bar{\vt f}'-\vt b$
+			\State $\vt\theta_{k + 1} \gets \vt\theta_k - \alpha\bar{\vt g}_k$ and $\vt z_{k + 1} \gets (\nabla\Phi)^{-1}(\vt\theta_{k + 1})$
+			\State Form $\vt y_k$ by~\eqref{eq:do-play} and set $\vt x_{k + 1} \gets (1 - \beta_k)\vt x_k + \beta_k\vt y_k$
+			\State Mark rows due at $k + 1$ by their timers and~\eqref{eq:do-clock}
+		\EndFor
+		\State $B \gets 2/\alpha$, \quad $P_k \gets (B + k - 1)(B + k)$
+		\State \Return $\bar{\vt x} = \sum_{k < T} P_k\vt x_k/\sum_{k < T}P_k$
+	\end{algorithmic}
+\end{algorithm}
 
 For finite precision, round each individual product $M_{ei}\bar f'_e$ and each $b_i$ to the nearest multiple of $N^{-100}$ before summing, breaking ties toward the even multiple.
 We analyze both versions together, writing $\bar{\vt g}_k$ for the vector actually used.
@@ -224,24 +222,7 @@ The column bound therefore gives
 
 \begin{figure}[htb]
 	\centering
-	\begin{tikzpicture}[drawing,x=.65cm,y=.73cm]
-		\fill[room!8] (5,-.35) rectangle (14,2.4);
-		\draw[faint] (0,0)--(16,0);
-		\foreach \x in {0,...,16} \draw[tick] (\x,.1)--(\x,-.1) node[below,font=\scriptsize]{\x};
-		\foreach \x/\lab in {5/a,14/{k+1}} {
-			\draw[room,dashed] (\x,.1)--(\x,2.4) node[above]{$\lab$};
-		}
-		\foreach \x/\xx in {5/6,6/8,8/12,12/14}{
-			\draw[network,very thick] (\x,.65)--(\x,.96)--(\xx,.96)--(\xx,.65);
-			\fill[network] (\xx,.65) circle (2pt);
-		}
-		\foreach \x/\xx in {4/8,8/12}{
-			\draw[change,very thick] (\x,1.58)--(\x,1.89)--(\xx,1.89)--(\xx,1.58);
-			\fill[change] (\xx,1.58) circle (2pt);
-		}
-		\node[network,anchor=east] at (4.65,.85) {current point};
-		\node[change,anchor=east] at (3.75,1.77) {length four};
-	\end{tikzpicture}
+	\includegraphics[page=5,alt={Dyadic intervals on a timeline. A refresh at tick five and a comparison at tick thirteen use block starts at four and twelve, respectively.}]{diagrams.pdf}
 	\caption{Compare tick~$13$ with a refresh at time~$5$.
 		The current point moves from time~$5$ to time~$14$.
 		The start of the length-four block moves from time~$4$ to time~$12$.
@@ -262,14 +243,20 @@ The column bound therefore gives
 	A coordinate could grow large and then shrink again between two observations.
 	To get a bound involving only its sizes at the two ends, measure distance first in the variable
 	$\xi(z) = t\,\sgn(z)(\sqrt{\mu(z)} - 1)$.
-	With $m_0 = \max\{\mu(u),\mu(v)\}$, rationalizing the square roots gives
+	For $u,v$ of the same sign put $\rho=\mu(u)/\mu(v)$.
+	The comparison with the signed entropy $\chi$ of \secref{random} gives
 	\[
-		\frac{|u - v|^2}{4m_0} \le |\xi(u) - \xi(v)|^2
-		\le \frac{4|u - v|^2}{m_0} \le 8B_\varphi(u,v).
+		B_\varphi(u,v)\ge B_\chi(u,v)
+		=t^2\mu(u)\phi(1/\rho)
+		\ge |\xi(u)-\xi(v)|^2,
 	\]
-	For the lower bound the derivative of $\xi$ is at least $1/(2\sqrt{m_0})$ on the whole segment.
-	For opposite signs use $|\xi(u)| + |\xi(v)| \le 2t(\sqrt{m_0} - 1)$ for the upper bound.
-	The last inequality uses $\varphi'' \ge 1/m_0$ between the endpoints.
+	where the last step uses $\phi(s)\ge(\sqrt s-1)^2$.
+	For opposite signs split at zero.
+	Convexity gives $B_\varphi(u,v)\ge B_\varphi(u,0)+B_\varphi(0,v)$, so in either case
+	\[
+		\frac{|u-v|^2}{4\max\{\mu(u),\mu(v)\}}\le|\xi(u)-\xi(v)|^2\le2B_\varphi(u,v).
+	\]
+	The lower bound follows by integrating $\xi'(z)=1/(2\sqrt{\mu(z)})$.
 
 	Partition $[a,k + 1)$ into at most $2d$ aligned blocks by using the maximal contained blocks, at most two of each length.
 	To compare $a_l(a)$ with $a_l(k)$, we may need to start before~$a$.
@@ -277,10 +264,10 @@ The column bound therefore gives
 	The first block in this second path ends strictly after~$a$ even if it starts before~$a$.
 	Both paths use at most $2d + 1 \le 3d$ blocks, all counted in $E_i(I)^{\mathrm{end}}$.
 	See \figref{do-cover}.
-	Cauchy--Schwarz applied to the changes in $\xi$ along either path gives $|\xi(u) - \xi(v)|^2 \le 24d\, E_i(I)^{\mathrm{end}}$.
+	Cauchy--Schwarz applied to the changes in $\xi$ along either path gives $|\xi(u) - \xi(v)|^2 \le 6d\, E_i(I)^{\mathrm{end}}$.
 	Returning to the original variable gives
 	\[
-		|u - v|^2 \le 96d\,(\mu(u) + \mu(v))E_i(I)^{\mathrm{end}}
+		|u - v|^2 \le 24d\,(\mu(u) + \mu(v))E_i(I)^{\mathrm{end}}
 	\]
 	for either pair of values in coordinate~$i$.
 	This also bounds $t^2|\mu(u) - \mu(v)|^2$.
@@ -290,10 +277,10 @@ The column bound therefore gives
 	\[
 		\sum_{i,\text{terms}} |M_{ei}|m(\mu(u) + \mu(v)) = C_{ek} + \check C_{ea},
 		\quad
-		96d(2d + 1)\en_e(I).
+		24d(2d + 1)\en_e(I).
 	\]
 	The multiplicity~$2d + 1$ accounts for using the same sum $E_i(I)^{\mathrm{end}}$ in several comparisons.
-	Now $96d(2d + 1) \le L^6$.
+	Now $24d(2d + 1) \le L^6$.
 \end{proof}
 
 \subsection{Reducing the error by a factor of four}\label{sec:do-progress}
@@ -312,43 +299,28 @@ Two useful inequalities are
 	F \le J + \WW,\qquad
 	\nabla F(\vt x)\tran(\vt x - \vt v) \ge (1 - \sigma)J - \sigma G + \WW .
 \end{equation}
-Indeed, $\phi \le \psi$ by $\ln(1/r) \le 1/r - 1$.
-Since $Z$ is convex and vanishes at $u_e < 1 - \sigma$, we have $Z(p_e) \le Z'(p_e)(p_e - u_e) = (w(p_e) - 1)|p_e - u_e|$.
-For the second inequality, the inner product of the unpenalized gradient with $\vt x - \vt v_*$ equals $J$ by
-$(j(p) - j(q))(p - q) = \psi((1 - p)/(1 - q))$.
-Its inner product with $\vt x$ is at least $-G$ by convexity and $F(\zerovec) \le G$.
-Use $\vt x - \vt v = (1 - \sigma)(\vt x - \vt v_*) + \sigma\vt x$ and add the penalty contribution.
+For the unpenalized part these are the two estimates from \secref{descent}, including~\eqref{eq:shift}, with the linear map $\MM$ defining the drops.
+The penalty adds exactly $\WW$ to the inner product.
+By convexity it adds at most this much to the objective, since $Z(u_e)=0$.
 
 We prove by induction that every endpoint satisfies
 \begin{equation}\label{eq:do-invariant}
 	\vt p_k < \onesvec,\qquad A_k F(\vt x_k) + B_\Phi(\vt v,\vt z_k) \le HG.
 \end{equation}
-First collect the size estimates available under this assumption.
-Comparing $\varphi''$ with the curvature $1/\mu$ of
-$\chi(z) = t^2(\mu(z)\ln\mu(z) - \mu(z) + 1)$ gives
-\[
-	B_\Phi(\vt v,\zerovec) \le 2RG\ln(1 + RD),\qquad
-	B_\Phi(\vt v,\vt z) \ge t^2\left(\tfrac12\sum_i\mu(z_i) - c - RD\right).
-\]
-For the lower bound the tangent error for $\chi$ is smallest at matching signs.
-Dividing by $t^2$ gives $\mu(z_i) - a - a\ln(\mu(z_i)/a) \ge \mu(z_i)/2 - a$ for $a = \mu(v_i)$.
-Here $\ln r \le r/2$ for all $r > 0$.
-For the upper bound integrate $\varphi'' \le 2\chi''$ and use $\chi(v_i) \le t|v_i|\ln(1 + RD)$.
-Since $\ln(1 + RD) \le 3h$, the base case follows.
+Since $\norm{\vt v}_1\le RDt$, the bounds~\eqref{eq:random-start} and~\eqref{eq:random-radius} apply with $c$ coordinates.
+In particular $B_\Phi(\vt v,\zerovec)\le2RG\ln(1+RD)$, so $F(\zerovec)\le G$ and $\ln(1+RD)\le3h$ give the base case.
 At any endpoint satisfying~\eqref{eq:do-invariant} we obtain
 $\sum_i\mu(z_{i,k}) \le 2(HD + c + RD) \le L^6D$.
 
 The penalty satisfies $Z(1 - \sigma/2) > HG$ by integrating over the last interpolation segment, whose contribution is at least $(N^{64}/2 - 1)/\kappa$.
-Also $w \le 4 + 4\kappa Z$.
-Indeed, once $w$ reaches two, we have $w' \le \kappa w \le 2\kappa Z'$ on each linear piece.
-Thus
+Together with $w\le2+2\kappa Z$ from \secref{descent}, this gives
 \[
 	p_{e,k} < 1 - \sigma/2,\qquad \sum_e w(p_{e,k}) \le L^8D .
 \]
 Within $4\epsilon t$ of such a drop $p_0$, the weight lies between $w_0/2$ and $2w_0$ and $f'$ is $K w_0$-Lipschitz.
 Indeed $|\Delta\ln w| \le 4L^{-98}$ and $j' \le 16/\sigma^2$ there.
 
-\subsubsection{One more tick}
+\lesson{Controlling the next tick}
 Suppose \eqref{eq:do-invariant} holds up to time $b - 1$.
 All the following estimates include the last update to time~$b$.
 They use no potential bound at time~$b$.
@@ -390,7 +362,7 @@ Subtract $F/2$ using~\eqref{eq:do-shifted} to get
 	\ge J(\vt x_k)/3 - 2\sigma G .
 \end{equation}
 
-\subsubsection{Paying for a prediction}
+\lesson{Paying for a prediction}
 Inequality~\eqref{eq:do-compare} controls the stored derivative against $\vt x_k - \vt v$.
 The change in~$F$ also involves $\vt y_k - \vt x_k$, which can be much larger on a sensitive row.
 To estimate this change, we will sum the errors on a refresh interval before bounding them.
@@ -447,7 +419,8 @@ For clarity, the full charge for the residuals and rounding is at most
 \]
 Indeed $A_r \le H$, and rounding costs at most $2\alpha N^{-98}L^9Dt$ per tick by~\eqref{eq:do-sizes}.
 
-\subsubsection{Cancellation and the output}
+\lesson{Combining the two estimates}
+The same recommendation $\vt y_k$ appears in the progress of the mirror point and the estimated cost of changing prices.
 Add the inequality of Lemma~\ref{lem:do-bank} to~\eqref{eq:do-cost}.
 Since $\vt\theta_{k + 1} - \vt\theta_k = -\alpha\bar{\vt g}_k$, the two inner products involving $\vt y_k$ cancel.
 Add $\alpha F(\vt x_k)/2$ on both sides at each tick.
@@ -471,10 +444,11 @@ Convexity of~$J$ then gives
 \]
 
 \subsection{Skipping the ticks}\label{sec:do-time}
-The trajectory in \algref{do-tick} has $N^{1024}$ ticks.
-We will count refreshes and then show how to jump directly from one refresh time to the next.
+The trajectory in \algorithmref{do-tick} has $N^{1024}$ ticks.
+The step count was chosen to make discretization errors small.
+The running time will depend on it only through its logarithm.
+We first bound the number of refreshes and then show how to find the next one without inspecting intermediate ticks.
 
-\subsubsection{The cost of refreshing rows}
 A refresh caused by~\eqref{eq:do-clock} consumes at least $\epsilon/s$ of its weighted coordinate sum.
 The total mass available over all row-coordinate pairs is at most
 \[
@@ -500,7 +474,7 @@ More explicitly, clocks account for at most $sHL^9D/\epsilon \le DL^{114}$ refre
 The timer count is $O(HL^9D/\epsilon + L^6HD) = O(DL^{113})$.
 A last truncated interval requires no expiration.
 
-\subsubsection{Predicting an event}
+\lesson{Finding the next refresh}
 Until an incident row is refreshed, $\theta_i$ is affine in the tick number.
 Consequently $z_i$ and $\mu(z_i)$ are affine in pieces.
 We need only $O(\log N)$ pieces since $\mu \le N^{12}$ on the trajectory.
@@ -543,21 +517,24 @@ Reaching $j$ would contradict $\mu \le L^6D < N^{12}$, even in a tie.
 This also gives the induction justifying each jump.
 Every deadline strictly before the next change of its column slope is predicted exactly, and tied rows are processed together before starting the next tick.
 The computation uses only the coordinate's current slope and its own stored history.
-The global heap contains one forecast per coordinate and one timer per row in addition to the sentinel, as used in \algref{do-jump}.
+The global heap contains one forecast per coordinate and one timer per row in addition to the sentinel, as used in \algorithmref{do-jump}.
 
-\begin{algorithm2e}[htb]
-	\caption{Computing \algref{do-tick} by jumps}\label{alg:do-jump}
-	Initialize all rows at time zero and predict the coordinate events\;
-	\While{the least event time $b$ is below $T$}{
-		Collect all timers and coordinate forecasts due at $b$\;
-		Advance those coordinates to $b$ and extract every threshold reached\;
-		Let $S$ be the union of expired rows and rows of extracted thresholds\;
-		Advance all coordinates incident to $S$ to $b$ with their old slopes\;
-		Refresh $S$ from this common state, replacing timers, thresholds and derivative contributions\;
-		Replace the forecasts of the affected coordinates\;
-	}
-	Advance every coordinate to $T$ and return the average from~\eqref{eq:do-moments}\;
-\end{algorithm2e}
+\begin{algorithm}[htb]
+	\small
+	\caption{Computing \algorithmref{do-tick} by jumps}\label{alg:do-jump}
+	\begin{algorithmic}[1]
+		\State Initialize all rows at time zero and predict the coordinate events
+		\While{the least event time $b$ is below $T$}
+			\State Collect all timers and coordinate forecasts due at $b$
+			\State Advance those coordinates to $b$ and extract every threshold reached
+			\State Let $S$ be the union of expired rows and rows of extracted thresholds
+			\State Advance all coordinates incident to $S$ to $b$ with their old slopes
+			\State Refresh $S$ from this common state, replacing timers, thresholds and derivative contributions
+			\State Replace the forecasts of the affected coordinates
+		\EndWhile
+		\State Advance every coordinate to $T$ and return the average from~\eqref{eq:do-moments}
+	\end{algorithmic}
+\end{algorithm}
 
 Each extracted threshold is charged to a refresh, with at most $s$ per row.
 Use handles to replace heap entries, so updating a coordinate never scans all its rows.
@@ -565,7 +542,7 @@ A change to $\bar{\vt g}$ requires just subtracting each replaced contribution a
 The work per refreshed row is $s\cdot\operatorname{polylog}N$ and the initialization and final scan take $O((Ds + c)\operatorname{polylog}N)$.
 Together with the refresh count this proves the arithmetic bound.
 
-\subsubsection{Bit lengths}
+\lesson{Bit lengths}
 Now take the rounded version.
 The input scale~$t$, the increment~$\alpha$ and the rounding mesh are powers of two.
 Every entry of the stored gradient and hence every $\theta_i$ lives on a common dyadic grid with $O(\log N)$ fractional bits.
@@ -592,4 +569,3 @@ Integer searches for timers, knots or power-of-two exponents take $O(\log N)$ co
 Under the bit assumptions, $\log N = O(\log(2D) + \log\mathcal B)$ and $L$ is polynomial in~$\mathcal B$.
 Each operand, heap key and address has bit length polynomial in~$\mathcal B$.
 Together with the operation count this gives $D\operatorname{poly}(\mathcal B)$ bit operations and completes the proof of Theorem~\ref{thm:fixedcoord}.
-

@@ -6,23 +6,10 @@ The figure shows what goes wrong if we start with half the capacity on \emph{eve
 
 \begin{figure}[htb]
 	\centering
-	\begin{tikzpicture}[drawing]
-		\node[site] (s) at (0,0) {$s$};
-		\node[site] (v) at (3.4,0) {$v$};
-		\node[site] (t) at (8.6,0) {$t$};
-		\node[site] (w) at (6,1.48) {$w$};
-		\node[left=2mm of s] {supply $1$};
-		\node[right=2mm of t] {demand $1$};
-		\draw[arcflow] (s) -- node[above] {cost $0$} node[below] {flow $1/2$} (v);
-		\draw[arcflow] (v) -- node[above,sloped] {cost $0$} node[below,sloped] {flow $1/2$} (w);
-		\draw[arcflow] (w) -- node[above,sloped] {cost $0$} node[below,sloped] {flow $1/2$} (t);
-		\draw[arcflow] (v) to[bend right=30] node[below] {cost $4$, flow $1/2$} (t);
-		\draw[change,->] (3.4,-1.15) node[below] {short by $1/2$} -- (v);
-	\end{tikzpicture}
+	\includegraphics[page=6,alt={A single arc from s enters v. The direct arc from v to t costs four and the route through w is free. Every arc currently carries half a unit.}]{diagrams.pdf}
 	\caption{Every capacity is one.
 		At~$v$ one unit leaves but only half a unit arrives.
 		Increasing the flow on $s\to v$ by $1/2$ restores balance everywhere.
 		Transferring half a unit from the lower branch to the upper one then saves two units of cost.}
 	\label{fig:first}
 \end{figure}
-

@@ -1,21 +1,31 @@
 \section{Introduction}\label{sec:intro}
 
-In the minimum-cost flow problem we are given a directed graph, a capacity and a cost per unit on each arc, and a supply or demand at each vertex.
-We must choose how much flow each arc carries.
-The amount must lie between zero and the capacity.
-At each vertex the total amount entering minus the total amount leaving must equal the prescribed demand, with a supply counted as a negative demand.
-Among all such assignments we seek one of minimum total cost.
+Consider an assignment problem with $k$ workers and $k$ jobs.
+We know the cost of assigning each worker to each job and want a minimum-cost assignment.
+There can be $k^2$ costs, but only $2k$ requirements to coordinate the choices.
+Each worker takes one job and each job goes to one worker.
+This distinction persists when we allow a worker to do several jobs, introduce intermediate stages, or impose limits on individual connections.
 
-On a dense graph, merely reading the $m=\Theta(n^2)$ arcs takes quadratic time.
+The resulting network problem is \emph{minimum-cost flow}.
+We are given a directed graph on $n$ vertices with $m$ arcs, a capacity and a cost per unit on each arc, and a supply or demand at each vertex.
+We choose an amount between zero and the capacity on each arc.
+The total amount entering a vertex minus the total amount leaving must equal its demand, with a supply counted as a negative demand.
+Among all such flows we seek one of minimum total cost.
+In the assignment example the arcs go from workers to jobs, all capacities are one, each worker supplies one unit and each job demands one.
+An integral optimum gives the desired assignment.
+
+On a dense graph merely reading the input takes quadratic time.
 For polynomially bounded integer data, two recent algorithms come close to this bound.
 Van den Brand et al.~\cite{BrandCPKLPGSS23} give a deterministic $m^{1+o(1)}$-time algorithm.
 Wice~\cite{Wice26} gives a randomized algorithm with expected running time $\softO(m+n)$.
 The overhead allowed by $m^{o(1)}$ can exceed every power of $\log n$.
-Our first goal is to achieve a polylogarithmic overhead on dense graphs deterministically.
+Our first result achieves a polylogarithmic overhead on dense graphs deterministically.
 
-There is a second reason to distinguish the number of vertices from the number of arcs.
-Even when the input contains quadratically many arcs, there are only $n$ balance equations linking the decisions on different arcs.
-We study how this distinction affects the number of successive decisions in a parallel algorithm and the amount of communication needed when different processors hold different parts of the graph.
+In a sequential algorithm we have to pay for every arc at least once.
+In parallel we can inspect all arcs at the same time.
+If two parties hold different parts of the graph, each can inspect its own arcs without sending a single bit.
+What remains in both settings is the cost of coordinating the choices.
+We study how much of this cost can be charged to the $n$ balance equations, even when there are quadratically many arcs.
 
 \subsection{Our results}\label{sec:results}
 
@@ -24,7 +34,7 @@ We allow opposite arcs but exclude loops and repeated arcs.
 Capacities are nonnegative and costs may have either sign.
 Unless specified otherwise, all input numbers are polynomially bounded integers.
 
-\paragraph{Sequential computation}
+\lesson{Sequential computation}
 Our first result holds at every density.
 We charge for the bit lengths of operands and addresses on a random-access machine.
 
@@ -33,7 +43,7 @@ We charge for the bit lengths of operands and addresses on a random-access machi
 	More generally, if $L$ is the maximum bit length of an input integer, the algorithm uses $n^2\operatorname{poly}(L+\log(2+n))$ bit operations.
 \end{theorem}
 
-\paragraph{Parallel computation}
+\lesson{Parallel computation}
 We count the total work and the depth, that is, the number of successive parallel steps.
 We use concurrent-read, exclusive-write (CREW) PRAMs.
 For the arithmetic bounds we count arithmetic operations, comparisons, memory accesses, random choices and elementary function evaluations as in the underlying algorithms.
@@ -58,7 +68,7 @@ For planar graphs we obtain a smaller worst-case depth and can use logarithmic-b
 	The algorithm is always correct, and both bounds hold in expectation and with high probability.
 \end{theorem}
 
-\paragraph{Two-party communication}
+\lesson{Two-party communication}
 An optimum can have $\Theta(n^2)$ entries.
 To keep communication small, each party learns the amounts on its own arcs.
 
@@ -71,15 +81,14 @@ To keep communication small, each party learns the amounts on its own arcs.
 	The same bounds hold for maximum $s$--$t$ flow with public terminals, with both parties learning its value.
 \end{theorem}
 
-How much does the output convention matter?
-For minimum-cost flow even the cost alone is hard to communicate.
+Even if we dispense with the flow amounts and ask only for the minimum cost, we can save at most three logarithmic factors.
 
 \begin{theorem}[Communication lower bounds]\label{thm:lower}
 	On sparse acyclic networks with public topology and positive costs, computing just the optimal cost with error probability at most $1/3$ requires $\Omega(n\log n)$ bits in the worst case, even if only one party must output it.
 	The same bound holds for maximum flow when each party must recover its own arc amounts.
 \end{theorem}
 
-\paragraph{Distributed computation}
+\lesson{Distributed computation}
 In each round of Broadcast CONGEST a processor sends the same $O(\log n)$-bit message to all its neighbors.
 
 \begin{theorem}[Broadcast CONGEST]\label{thm:net}
@@ -91,22 +100,48 @@ In each round of Broadcast CONGEST a processor sends the same $O(\log n)$-bit me
 	Even deciding feasibility requires $\Omega(n)$ rounds in the worst case.
 \end{theorem}
 
+\lesson{The set of all optimal flows}
+An empty arc in one optimum may carry flow in another.
+Even if the input is split between two parties, a single price at each vertex suffices to tell which bounds hold with equality in every optimum.
+The set of all optimal flows is called the \emph{optimal face}.
+A flow in its relative interior satisfies every box bound strictly unless that bound is tight throughout the face.
+
+\begin{corollary}[The optimal face]\label{cor:optface}
+	Consider a feasible instance in any of the settings of Theorems~\ref{thm:main}, \ref{thm:wide}, \ref{thm:planar}, \ref{thm:two} and~\ref{thm:net}.
+	We can also find a relative-interior optimum and vertex prices $\vect\pi$ with the following property.
+	For every arc $e=uv$ of positive capacity, the reduced cost $s_e=c_e-(\pi_v-\pi_u)$ is
+	\begin{itemize}
+		\item positive if the arc is empty in every optimum,
+		\item negative if it is full in every optimum, and
+		\item zero otherwise.
+	\end{itemize}
+	The prices are multiples of $1/(n+1)$.
+	The asymptotic bounds and success guarantees in those theorems are unchanged.
+	In the two-party setting the prices are public and each party learns its own amounts.
+	In Broadcast CONGEST each vertex learns its own price and both endpoints learn the amount and status of each incident arc.
+\end{corollary}
+
+The relative-interior flow can be fractional even when every vertex of the optimal face is integral.
+We return it in addition to an integral optimum.
+In \secref{split-status} we show that the deterministic sequential algorithm already identifies all the universally tight bounds before rounding.
+\secref{optface} proves the full corollary by a reduction common to the five models.
+
 \subsection{Comparison with previous work}\label{sec:related}
 
-\paragraph{Sequential time}
+\lesson{Sequential time}
 Chen et al.~\cite{ChenKLPGS25} obtained almost-linear time for minimum-cost flow by finding improving circulations.
 Van den Brand et al.~\cite[Theorem~1.1]{BrandCPKLPGSS23} obtained the deterministic $m^{1+o(1)}$ bound.
 Their subsequent dual approach~\cite{BrandCKLMPGS24} uses cuts and vertex potentials.
 For $m \le n^{2-\epsilon}$ with fixed $\epsilon > 0$, their deterministic bound beats Theorem~\ref{thm:main}.
 At $m = \Theta(n^2)$ the two bounds are $n^{2+o(1)}$ and $\softO(n^2)$, respectively.
 
-Van den Brand et al.~\cite[Theorem~1.4 of the full version]{BrandLLSSSW21} obtained $\softO(m+n^{3/2})$ time for minimum-cost maximum flow.
-Haeupler, Jiang and Saranurak~\cite[Theorem~1.1]{HaeuplerJS26} give a combinatorial $n^{2+o(1)}$-time algorithm for minimum-cost flow.
+Van den Brand et al.~\cite[Theorem~1.4 of the full version]{BrandLLSSSW21} obtained randomized $\softO(m+n^{3/2})$ time for minimum-cost maximum flow.
+Haeupler, Jiang and Saranurak~\cite[Theorem~1.1]{HaeuplerJS26} give a randomized combinatorial $n^{2+o(1)}$-time algorithm for minimum-cost flow.
 For maximum flow, Bernstein et al.~\cite[Theorems~1.1 and~1.2]{BernsteinBLST25} give $\softO(n^2)$ time with randomization for arc capacities and deterministically for vertex capacities.
 Li and Wice~\cite{LiW26} developed a price-based method for maximum flow.
 Wice~\cite[Theorem~7.1]{Wice26} obtained randomized nearly linear time for minimum-cost flow, including a machine-level analysis.
 
-\paragraph{Parallel work and depth}
+\lesson{Parallel work and depth}
 Van den Brand, Gholizadeh, Jiang and de Vos~\cite[Theorem~1.2 of the full version]{BrandGJV25} obtain $\softO(m+n^{3/2})$ work and $\softO(\sqrt n)$ depth with high probability for minimum-cost maximum $s$--$t$ flow.
 Adding a source and a sink and testing saturation of their incident arcs handles prescribed demands.
 At $m=\Theta(n^{5/4})$, for example, Theorem~\ref{thm:wide} reduces the work from $\softO(n^{3/2})$ to $n^{5/4+o(1)}$ at the expense of increasing the depth to $n^{1+o(1)}$.
@@ -115,13 +150,13 @@ For planar graphs, Dong et al.~\cite[Theorem~1 in the preprint]{DongGGLSPY25} gi
 Theorem~\ref{thm:planar} attains nearly linear work together with $\softO(\sqrt n)$ depth.
 Handling prescribed demands directly is important here, since adding a source adjacent to all supply vertices can destroy planarity.
 
-\paragraph{Two-party communication}
+\lesson{Two-party communication}
 Blikstad et al.~\cite[Theorem~3.1 of the full version]{BlikstadBEMN22} obtain $O(n\log^2 n)$ bits for uncapacitated minimum-cost flow and for vertex-capacitated minimum-cost $s$--$t$ flow.
 For arc capacities, Gholizadeh and Jiang~\cite[Theorem~1.2]{GholizadehJ25} give a randomized $\softO(n^{3/2})$-bit protocol with high probability.
 Van den Brand, Song and Weng~\cite[Theorem~2]{BrandSW26} obtain the same randomized communication bound for positive integral capacities and costs, with each party learning its own flow amounts.
 Our deterministic upper bound and the lower bound for the cost alone differ by three logarithmic factors.
 
-\paragraph{Distributed rounds}
+\lesson{Distributed rounds}
 For minimum-cost maximum flow with positive integral costs and capacities, de Vos~\cite[Theorem~1.1 and the subsequent discussion]{net-Vos23} gives $n^{1/2+o(1)}(\sqrt n+D)$ rounds in CONGEST on networks of hop diameter~$D$.
 At $D = \Theta(n)$ this gives $n^{3/2+o(1)}$ rounds.
 Theorem~\ref{thm:net} gives $\softO(n)$ rounds even in Broadcast CONGEST.
@@ -131,7 +166,6 @@ For the maximum-flow objective, \secref{net} uses an existing path in the networ
 
 \input{example}
 
-\paragraph{Separating the cost of a flow from the cost of a repair}
 Restoring balance in \figref{first} costs nothing, but it saves nothing either.
 Only the second change, rerouting the flow through~$w$, brings the cost down from two to zero.
 
@@ -160,22 +194,58 @@ If a repair changes its amount by at most a tenth of both the amount sent and th
 Thus we can afford to violate balance as long as we keep the losses small and leave enough room for such a repair.
 This is the price certificate of \secref{identity}.
 
-\paragraph{Changing prices on a cut}
-For the sequential algorithm we represent each arc by two arcs leaving a new vertex.
-The new vertex supplies the original capacity.
-One arc carries the flow and the other carries the unused capacity.
-Raising the price at the new vertex sufficiently far makes both reduced costs positive.
-We can now assign an amount inversely proportional to the reduced cost on each arc, so that each contributes equally to the loss.
-If a set of vertices receives too little in total, we raise their prices together.
-The amounts entering the set increase, those leaving decrease, and those on internal arcs stay unchanged.
-A single price change can therefore affect many arcs.
+\lesson{Learning from a failed repair}
+Suppose we ask for a repair that changes each amount by at most a tenth of the smaller of the amount sent and the capacity left unused.
+For any set of vertices we can add up these allowances on the arcs crossing its boundary.
+If the shortage of the set exceeds this sum, no such repair is possible.
+Conversely, the max-flow min-cut theorem tells us that one of these sets must exist whenever there is no repair.
+
+In \figref{first} take $S=\{v,w,t\}$.
+The set needs one unit and receives only half a unit.
+The only crossing arc is $s\to v$, whose allowance is $1/20$.
+Thus the test rejects the current amounts even though we saw a cost-free repair.
+In fact, for any interior amount $x$ on $s\to v$ the shortage $1-x$ exceeds the allowance, which is at most $(1-x)/10$.
+To let an interior prediction pass the test, we will give the algorithm a little extra room.
+In \secref{flow} we enlarge every interval slightly and remove the enlargement when rounding.
+In \secref{split} we add expensive arcs that an optimum will avoid whenever the original instance is feasible.
+
+Even before introducing this extra room, we can see how a failed test guides the next prediction.
+Raise the prices of the vertices in the set together.
+This makes incoming arcs cheaper and outgoing arcs more expensive in reduced cost.
+In the example, only $s\to v$ becomes cheaper and the two routes from $v$ to $t$ are unaffected.
+But how far should we raise the prices, and what prevents the same shortage from recurring?
+
+We will derive a rule for choosing the amounts and the price change from exponential weights.
+Think of a proposal as specifying an amount on every arc.
+The learner predicts the mean of a distribution over proposals.
+A failed test gives a loss function measuring the shortage of the set under any proposal.
+This learning loss measures only imbalance.
+Every proposal satisfying all the equations has learning loss zero, however expensive it is.
+Among proposals satisfying all the equations, the initial density is higher for cheaper proposals.
+We normalize the loss by the total room for repair across the cut.
+This puts a lower bound on what the learner pays at each failure.
+The gain from a price change is the shortage times the increase in price.
+Equation~\eqref{eq:exact-charge} tells us exactly how much of this gain we spend on changing the prediction.
+It is the relative entropy between the old and new distributions.
+We choose the learning rate so that this change consumes at most half the gain.
+At a fixed scale, the remaining gain decreases the relative entropy from any fixed strictly positive feasible comparator to the current prediction.
+The distribution has a particularly simple description.
+It suffices to remember one price per vertex, even though a proposal specifies amounts for all arcs.
+
+We have a choice of which equations to enforce in every prediction.
+For example, we can require that the amount used and the capacity left unused add up to the capacity of an arc.
+Alternatively we can create a vertex supplying the capacity and put the two amounts on its outgoing arcs.
+We can then let the same tests enforce the balance at this new vertex.
+The prediction on each of the two arcs becomes simply the reciprocal of its positive scaled reduced cost.
 
 We arrived at the general approach of adjusting prices while reserving room for a cheap repair independently of Wice.
+At a fixed cost scale we call the task of reducing an upper bound on the error by a factor of four a \emph{refinement}.
 We use Wice's reciprocal refinement, its error measure, the penalty near a singularity and the rule for passing between scales~\cite[Sections~2--4 and~7]{Wice26}.
-\secref{weights} explains the reciprocal rule and the progress of a price change through multiplicative weights.
+The learning argument uses the projected exponential-weights guarantee of van der Hoeven, van Erven and Kotłowski~\cite{HoevenEK18}.
 
-\paragraph{Optimizing deterministically with fixed cuts}
-In one refinement, Wice chooses a family of cuts and uses them as coordinates for price changes.
+\lesson{Optimizing deterministically with fixed cuts}
+So far a cut has served as a test of the current prices.
+Wice chooses a family of cuts at the start of a refinement and uses them as coordinates for price changes.
 Increasing a coordinate raises all prices on one side of the cut by the same amount.
 The family has two useful properties.
 Each arc crosses few cuts, and the desired price change can be expressed by increments of small total weighted magnitude.
@@ -201,10 +271,15 @@ Each update takes into account how far they have moved since the start of the cu
 Progress over these blocks pays for the prediction errors between successive inspections.
 This gives a deterministic nearly linear bound for the optimization in Theorem~\ref{thm:fixedcoord}.
 
-\paragraph{Constructing the cuts within the quadratic bound}
+\lesson{Constructing the cuts within the quadratic bound}
 We repeatedly choose two sides and try to route flow between them.
 Either a cut obstructs the routing, giving us a division of the graph, or the flow mixes the two sides.
-A table that measures the mixing between every pair of vertices lets us choose the sides deterministically.
+At each vertex we keep a distribution recording where its current mass came from.
+Mixing two distributions reduces the variance by an amount proportional to their squared distance, so we seek two sides whose distributions are far apart.
+We group similar distributions by growing balls around them, starting with the distribution farthest from the mean.
+The distance from each center to the mean sets the step size for that ball.
+This lets us account for outliers and tightly clustered vertices in the same round.
+A table of pairwise distances lets us choose the sides deterministically.
 There are two reasons why the cost of this construction might exceed our budget.
 
 First, the split graph has a new vertex for every arc.
@@ -220,7 +295,12 @@ Each stage doubles the group size.
 By the time a stage has to process larger groups, the preceding stage has removed enough edges to pay for the increase.
 Thus each stage fits the quadratic budget, and we run the final construction on a graph with only $\softO(n)$ edges.
 
-\paragraph{Parallel and distributed price changes}
+On sparse graphs the table of pairwise distances can still cost much more than reading the input.
+Theorem~\ref{thm:cutgame} identifies a sufficient condition for avoiding this expense.
+Suppose a deterministic cut player in the ordinary cut-matching game achieves inverse-polylogarithmic expansion in polylogarithmically many rounds, using a nearly linear number of bit operations in total.
+Then we can solve minimum-cost flow deterministically in $\softO(m+n)$ bit operations for polynomially bounded integer data.
+
+\lesson{Parallel and distributed price changes}
 In the general parallel algorithm we avoid the extra balance equation for every arc.
 An adjustable length on each arc determines how sharply its amount responds to a price change.
 If a few short arcs prevent a large step, we can lengthen many of them together.
@@ -231,7 +311,12 @@ Changing a face price sends a circulation around its boundary and therefore pres
 The two-party protocol also uses adjustable lengths.
 Each owner knows how much room its arcs leave for corrections across a given cut.
 The parties need estimates of these totals to divide the demands between them.
-They maintain public predictions and use the cut revealed by a failed test to improve them.
+When a private routing test reveals an overestimate, the owner finds a cut whose predicted width is too large.
+To correct the estimate, the parties predict the signed differences of its indicator along the arcs of a public graph.
+Each reported mistake helps predict later signs.
+For example, once two consecutive arcs on a path have signs $-1$ and $+1$, an arc joining the endpoints must have sign zero.
+In Appendix~\ref{sec:primal} we use a validated division to choose a circulation along which the parties can reconstruct a whole batch of steps of the primal method of Chen et al.~\cite{ChenKLPGS25}.
+The parties agree on the step sizes without having to exchange a message for each step.
 
 In a network even a single such test can require communication across the entire graph.
 Instead we start from a feasible flow and use prices to search for an improving circulation.
@@ -239,10 +324,12 @@ Neighbors adjust their prices and amounts for a prescribed number of rounds.
 We then restore balance by deleting part of the proposed flow.
 The prices let us bound how much improvement this repair sacrifices.
 
-\paragraph{Organization}
-\secref{scaling} develops the price method.
-For the proof in \secref{dense}, the essential steps are the construction through \secref{repair}, the normalized price differences at the start of \secref{descent} and the fixed cuts of \secref{random}.
-The general parallel algorithm in \secref{wide} uses the tree construction and averaging argument of Sections~\ref{sec:average} and~\ref{sec:implementation}.
-\secref{pl-planar} gives the planar algorithm.
-\secref{two} uses the response to price changes from \secref{wide}, and \secref{net} returns to the price certificate of \secref{identity}.
-
+\lesson{Organization}
+\secref{scaling} derives the price method and develops its sequential implementations.
+For the quadratic bound in \secref{dense}, the essential steps are the split graph and scaling in \secref{split}, the relative changes of price differences at the start of \secref{descent} and the fixed cuts of \secref{random}.
+Readers interested in this bound can skip the implementation of the intervening tree tests.
+The general parallel algorithm in \secref{wide} uses the averaging and tree construction of Sections~\ref{sec:average} and~\ref{sec:implementation}.
+The planar algorithm in \secref{pl-planar} uses face prices instead.
+The two-party protocol in \secref{two} builds on the response to price changes in \secref{wide}.
+The distributed algorithm in \secref{net} returns to the price certificate of \secref{identity}.
+Finally, \secref{optface} shows how to use one additional optimization in each model to identify the bounds that are tight in every optimum.

@@ -1,0 +1,430 @@
+% !TeX program = lualatex
+% Each page supplies one numbered drawing for the paper. Rebuild with LuaLaTeX.
+\documentclass[a4paper,11pt]{article}
+\ifdefined\reviewcopy
+	\PassOptionsToPackage{draft}{tcs-template}
+\else
+	\PassOptionsToPackage{final}{tcs-template}
+\fi
+\usepackage[workingpaper,authorshipnote]{tcs-template}
+\usepackage{tikz,needspace,booktabs,mathtools,array}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing}
+% Drawing conventions. Solid blue denotes the graph or the tentative flow.
+% Orange marks a cost or a change, and green denotes room for correction.
+\definecolor{network}{HTML}{205075}
+\definecolor{change}{HTML}{AB411E}
+\definecolor{room}{HTML}{007461}
+\definecolor{faint}{HTML}{687785}
+\tikzset{
+	site/.style={circle,fill=white,draw=network,thick,inner sep=2pt,minimum size=6mm},
+	arcflow/.style={network,line width=1.1pt,-{Stealth[length=2.2mm]}},
+	fix/.style={room,line width=1.1pt,-{Stealth[length=2.2mm]}},
+	drawing/.style={font=\small,>=Stealth,thick},
+	tick/.style={faint,thin},
+}
+\setlength{\emergencystretch}{1.2em}
+\raggedbottom
+\makeatletter
+\iftcs@tagged\else
+	\usepackage{enumitem}
+	\setlist{nosep,leftmargin=*}
+\fi
+\makeatother
+\newcommand{\drop}{\matr{B}\tran}
+\newcommand{\col}[1]{\vect{b}_{#1}}
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\gap}{\mathcal J}
+\newcommand{\mass}{\mathcal M}
+\newcommand{\clip}{\operatorname{clip}}
+\newcommand{\Refine}{\textsf{Refine}}
+\newcommand{\Shift}{\textsf{Shift}}
+\newcommand{\sgn}{\operatorname{sign}}
+% Quantities reused in the argument and in the algorithms
+\DeclareMathOperator{\diag}{diag}
+\DeclareMathOperator{\tr}{tr}
+\newcommand{\OPT}{\mathrm{OPT}}
+\newcommand{\softO}{\widetilde O}
+\newcommand{\unitcut}{\mathbf{1}}
+\DeclarePairedDelimiter{\norm}{\lVert}{\rVert}
+\newcommand{\figref}[1]{Figure~\ref{fig:#1}}
+\newcommand{\algorithmref}[1]{Algorithm~\ref{alg:#1}}
+\newcommand{\secref}[1]{Section~\ref{sec:#1}}
+\makeatletter
+\newcommand{\lesson}[1]{\par\medskip\noindent\textbf{#1\@addpunct{.}}\enspace\ignorespaces}
+\makeatother
+
+
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\one}{\mathbf1}
+\newcommand{\E}{\mathbb E}
+\newcommand{\sectionpath}[1]{\par\noindent\textcolor{network}{\sffamily\bfseries #1}\par\smallskip}
+
+\newcommand{\vt}[1]{\vect{#1}}
+\newcommand{\MM}{\matr M}
+\newcommand{\en}{\mathcal E}
+\newcommand{\WW}{\mathcal W}
+\newcommand{\DD}{\mathcal D}
+\newcommand{\rd}{\operatorname{rd}}
+
+\usepackage[active,tightpage]{preview}
+\setlength\PreviewBorder{2pt}
+\PreviewEnvironment{tikzpicture}
+\begin{document}
+% Page 1 in comm.tex
+\begin{tikzpicture}[drawing]
+		\foreach \dx/\stepname/\markone/\marktwo/\markthree in {0/Initial predictions/0/0/0,4.6/After one correction/$-1$/$?$/$?$,9.2/After two corrections/$-1$/$+1$/0}{
+			\begin{scope}[xshift=\dx cm]
+				\draw[room,dashed,fill=room!6] (-.52,-.48) rectangle (3.45,.52);
+				\node[room,anchor=west] at (-.46,.27) {$S$};
+				\node[site] (u) at (0,0) {$u$};
+				\node[site] (v) at (1.45,1.48) {$v$};
+				\node[site] (w) at (2.9,0) {$w$};
+				\draw[arcflow] (u) -- node[above left] {\markone} (v);
+				\draw[arcflow] (v) -- node[above right] {\marktwo} (w);
+				\draw[fix] (u) -- node[above] {\markthree} (w);
+				\node[font=\sffamily\small] at (1.45,-.91) {\stepname};
+			\end{scope}
+		}
+	\end{tikzpicture}
+
+% Page 2 in comm.tex
+\begin{tikzpicture}[font=\small,>=Stealth]
+			\node[site] (s) at (0,0) {$s$};
+			\node[site] (t) at (8,0) {$t$};
+			\foreach \idx/\heightval/\capacityval/\costval/\saving in {1/1.58/1/2/2,2/0/3/3/1,3/-1.58/2/1/3}{
+				\node[site] (v\idx) at (4,\heightval) {$v_{\idx}$};
+				\draw[arcflow] (s) -- node[above,sloped,near end] {$(\capacityval,1)$} (v\idx);
+				\draw[fix] (v\idx) -- node[above,sloped,near start] {$(3,\costval)$} (t);
+				\node at (10.13,\heightval) {$\capacityval \cdot \saving$};
+			}
+			\draw[arcflow] (s) .. controls (.78,-3.65) and (7.22,-3.65) ..
+				node[midway,below]{bypass $(9,5)$} (t);
+			\node at (10.13,2.21) {Saving};
+		\end{tikzpicture}
+
+% Page 3 in dense.tex
+\begin{tikzpicture}[drawing]
+		\draw[room,dashed,rounded corners=6pt] (-.68,-.52) rectangle (3.68,.52);
+		\node[room,above] at (1.5,.52) {host group};
+		\foreach \x/\v/\d in {0/u/3,3/p/-2,6/v/-1}{
+			\node[site] (\v) at (\x,0) {$\v$};
+			\node[below,text=change] at (\x,-.55) {$\d$};
+		}
+		\draw[arcflow] (p)--node[above] {$1$}(u);
+		\draw[arcflow] (p)--node[above] {$1$}(v);
+	\end{tikzpicture}
+
+% Page 4 in densecuts.tex
+\begin{tikzpicture}[drawing,x=1cm,y=1cm]
+		\foreach \x/\rad in {0/0.61,3.8/0.73}{
+			\draw[network,dashed,fill=network!6] (\x,0) circle (\rad+0.38);
+			\draw[network,fill=network!22] (\x,0) circle (\rad);
+			\foreach \a in {35,145,250} \fill[network] (\x,0) ++(\a:0.31) circle (2pt);
+		}
+		\fill[network] (0.83,0.12) circle (2.1pt);
+		\fill[network] (3.45,-0.87) circle (2.1pt);
+		\foreach \x/\y in {2.1/0.45,5.75/-0.45,6.6/0.3,7.8/-0.2} \fill[change] (\x,\y) circle (2.1pt);
+		\draw[thin,{Stealth[length=1.6mm]}-{Stealth[length=1.6mm]}] (0.61,0)--node[below=1.5mm]{$>h$}(3.07,0);
+		\node[network] at (0,-1.45) {core};
+		\draw[network,->,thin] (0,-1.23)--(0,-0.62);
+		\node[network] at (3.8,-1.45) {neighborhood};
+		\draw[network,->,thin] (3.8,-1.22)--(3.8,-1);
+		\node[change] at (6.6,1.05) {possible partners};
+		\draw[change,->,thin] (6.6,0.84)--(6.6,0.42);
+	\end{tikzpicture}
+
+% Page 5 in denseopt.tex
+\begin{tikzpicture}[drawing,x=.65cm,y=.73cm]
+		\fill[room!8] (5,-.35) rectangle (14,2.4);
+		\draw[faint] (0,0)--(16,0);
+		\foreach \x in {0,...,16} \draw[tick] (\x,.1)--(\x,-.1) node[below,font=\scriptsize]{\x};
+		\foreach \x/\lab in {5/a,14/{k+1}} {
+			\draw[room,dashed] (\x,.1)--(\x,2.4) node[above]{$\lab$};
+		}
+		\foreach \x/\xx in {5/6,6/8,8/12,12/14}{
+			\draw[network,very thick] (\x,.65)--(\x,.96)--(\xx,.96)--(\xx,.65);
+			\fill[network] (\xx,.65) circle (2pt);
+		}
+		\foreach \x/\xx in {4/8,8/12}{
+			\draw[change,very thick] (\x,1.58)--(\x,1.89)--(\xx,1.89)--(\xx,1.58);
+			\fill[change] (\xx,1.58) circle (2pt);
+		}
+		\node[network,anchor=east] at (4.65,.85) {current point};
+		\node[change,anchor=east] at (3.75,1.77) {length four};
+	\end{tikzpicture}
+
+% Page 6 in example.tex
+\begin{tikzpicture}[drawing]
+		\node[site] (s) at (0,0) {$s$};
+		\node[site] (v) at (3.4,0) {$v$};
+		\node[site] (t) at (8.6,0) {$t$};
+		\node[site] (w) at (6,1.48) {$w$};
+		\node[left=2mm of s] {supply $1$};
+		\node[right=2mm of t] {demand $1$};
+		\draw[arcflow] (s) -- node[above] {cost $0$} node[below] {flow $1/2$} (v);
+		\draw[arcflow] (v) -- node[above,sloped] {cost $0$} node[below,sloped] {flow $1/2$} (w);
+		\draw[arcflow] (w) -- node[above,sloped] {cost $0$} node[below,sloped] {flow $1/2$} (t);
+		\draw[arcflow] (v) to[bend right=30] node[below] {cost $4$, flow $1/2$} (t);
+		\draw[change,->] (3.4,-1.15) node[below] {short by $1/2$} -- (v);
+	\end{tikzpicture}
+
+% Page 7 in fig-cancel.tex
+\begin{tikzpicture}[drawing,x=1.04cm,y=.73cm]
+		\draw[network] (0,0)--(2,0)--(4,0);
+		\foreach \x/\name in {0/u,2/z,4/v}{
+			\node[site] at (\x,0) {$\name$};
+		}
+		\node[above,network] at (1,.08) {$o_1$};
+		\node[above,network] at (3,.08) {$o_2$};
+		\draw[tick,-{Stealth}] (4.65,0)--(5.65,0);
+		\draw[network] (6.4,0)--(8.7,0)--(11,0);
+		\draw[change,-{Stealth}] (8.62,.12)--(8.62,1.35);
+		\draw[change,-{Stealth}] (8.78,1.35)--(8.78,.12);
+		\node[site] at (8.7,1.67) {$z$};
+		\fill[network] (8.7,0) circle (2.2pt);
+		\node[site] at (6.4,0) {$u$};
+		\node[site] at (11,0) {$v$};
+		\node[change,right] at (9.13,1.12) {Cancels};
+	\end{tikzpicture}
+
+% Page 8 in fig-clock.tex
+\begin{tikzpicture}[drawing,x=1.27cm,y=.81cm]
+		\foreach \i in {0,...,8}{
+			\draw[tick,dotted] (\i,.14)--(\i,3.8);
+			\node[faint,below] at (\i,0) {\i};
+		}
+		\foreach \j/\len in {1/4,2/2,3/1}{
+			\node[left] at (-.14,4-\j) {Layer $\j$};
+			\pgfmathtruncatemacro{\many}{8/\len-1}
+			\foreach \i in {0,...,\many}
+				\draw[network,fill=network!7,rounded corners=2pt]
+					(\i*\len+.035,3.72-\j) rectangle ++(\len-.07,.56);
+		}
+		\draw[change,very thick,-{Stealth}] (.08,3)--(3.91,3);
+		\draw[room,very thick,-{Stealth}] (4.08,2)--(5.91,2);
+		\foreach \i/\name in {1/R,2/S,3/S,4/R,5/S,6/S,7/R,8/S}
+			\node[above] at (\i,3.5) {\name};
+	\end{tikzpicture}
+
+% Page 9 in fig-core.tex
+\begin{tikzpicture}[drawing,x=1.1cm,y=.77cm]
+		\foreach \x/\y/\n in {0/3/r,-2/2/a,2/2/b,-3/1/c,-1/1/d,1/1/e,3/1/f}
+			\coordinate (\n) at (\x,\y);
+		\foreach \x/\n in {-3/c,-1/d,1/e,3/f}{
+			\foreach \s in {-.5,.5}{
+				\draw[tick] (\n)--(\x+\s,0);
+				\fill[network] (\x+\s,0) circle (2pt);
+			}
+		}
+		\draw[tick] (a)--(c) (b)--(f);
+		\draw[network,very thick] (-.5,0)--(d)--(a)--(r)--(b)--(e)--(1.5,0);
+		\draw[change,very thick] (-.5,0) to[bend right=26] (1.5,0);
+		\foreach \n in {r,a,b,c,d,e,f}\fill[network] (\n) circle (2pt);
+		\node[room,align=center] at (-3.65,2.7) {Aggregate\\at the attachment};
+		\draw[room,->] (-3,2.36)--(-2.2,2.06);
+		\node[change] at (.5,-.88) {One extra edge};
+		\node[network] at (3.4,2.7) {Core paths};
+		\draw[network,->] (2.65,2.6)--(1.56,2.31);
+	\end{tikzpicture}
+
+% Page 10 in fig-exchange.tex
+\begin{tikzpicture}[drawing,x=1.05cm,y=1cm]
+		\fill[network!6,rounded corners] (-.78,-.52) rectangle (3.77,1.92);
+		\draw[faint,dashed] (3.8,-.52)--(3.8,1.17);
+		\node[network] at (-.32,1.52) {$S$};
+		\node[faint] at (7.95,1.52) {$\bar S$};
+		\draw[network] (0,0)--(1.35,1.1)--(2.55,1.1);
+		\draw[change,very thick] (2.55,1.1)--node[above=1mm] {$\ge (1+\beta)t_*$} (5.05,1.1);
+		\draw[network] (5.05,1.1)--(6.25,1.1)--(7.6,0);
+		\draw[room,densely dashed] (0,0)--node[above=1pt,fill=white] {old length $t_*$} (7.6,0);
+		\foreach \x/\y in {1.35/1.1,2.55/1.1,5.05/1.1,6.25/1.1}
+			\fill[network] (\x,\y) circle (2.2pt);
+		\node[site] at (0,0) {$i$};
+		\node[site] at (7.6,0) {$j$};
+	\end{tikzpicture}
+
+% Page 11 in levels.tex
+\begin{tikzpicture}[drawing,x=1.22cm,y=.61cm]
+		\foreach \x/\v/\y in {0/a/0,2/b/1,4/c/3,6/d/4}{
+			\draw[tick] (\x,-.4)--(\x,\y);
+			\node[site] (\v) at (\x,\y) {$\v$};
+		}
+		\draw[arcflow] (a)--(b);
+		\draw[arcflow] (b)--(c);
+		\draw[arcflow] (c)--(d);
+		\draw[network,->,very thick] (a) to[bend left=22] (d);
+		\foreach \y/\z in {.5/1,2/2,3.5/1}{
+			\draw[change,dashed] (-.45,\y)--(6.6,\y);
+			\node[right,change] at (6.6,\y) {gap $\z$};
+		}
+	\end{tikzpicture}
+
+% Page 12 in net.tex
+\begin{tikzpicture}[drawing,x=1cm,y=1cm]
+		\foreach \p/\titletext/\first/\upper/\last/\tone/\ttwo in
+			{0/Tentative/16/10/6/network/network,5/After the forward sweep/16/10/5/network/change,10/After the backward sweep/14/9/5/change/network}{
+			\begin{scope}[xshift=\p cm]
+				\node[site] (s) at (0,0) {$s$};
+				\node[site] (a) at (1.3,0) {$a$};
+				\node[site] (b) at (2.6,.8) {$b$};
+				\node[site] (c) at (2.6,-.8) {$c$};
+				\node[site] (t) at (3.9,0) {$t$};
+				\draw[arcflow,\tone] (s) -- node[above] {$\first$} (a);
+				\draw[arcflow,\tone] (a) -- node[above left,inner sep=1pt] {$\upper$} (b);
+				\draw[arcflow] (a) -- node[below left,inner sep=1pt] {$5$} (c);
+				\draw[arcflow] (b) -- node[above right,inner sep=1pt] {$9$} (t);
+				\draw[arcflow,\ttwo] (c) -- node[below right,inner sep=1pt] {$\last$} (t);
+				\node[font=\small\sffamily] at (1.95,-1.55) {\titletext};
+			\end{scope}
+		}
+	\end{tikzpicture}
+
+% Page 13 in planar.tex
+\begin{tikzpicture}[drawing]
+		\foreach \dx/\subtitle/\yone/\ytwo/\ythree in {0/Raise the top vertex price/$+1$/$-1$/$0$,6.5/Raise the inner face price/$+1$/$+1$/$+1$}{
+			\begin{scope}[xshift=\dx cm]
+				\fill[room!8] (0,0) -- (1.8,2) -- (3.6,0) -- cycle;
+				\node[site] (a) at (0,0) {$a$};
+				\node[site] (b) at (1.8,2) {$b$};
+				\node[site] (c) at (3.6,0) {$c$};
+				\draw[arcflow] (a) -- node[above left] {\yone} (b);
+				\draw[arcflow] (b) -- node[above right] {\ytwo} (c);
+				\draw[arcflow] (c) -- node[below] {\ythree} (a);
+				\node[font=\sffamily\small] at (1.8,-.88) {\subtitle};
+			\end{scope}
+		}
+		\node[site,draw=change,very thick,text=change] at (1.8,2) {$b$};
+		\node[change] at (8.3,.73) {$+1$};
+	\end{tikzpicture}
+
+% Page 14 in primal.tex
+\begin{tikzpicture}[drawing,x=12.2cm,y=1cm]
+		\fill[room!14] (.75,-.53) rectangle (.8,.54);
+		\draw[network] (0,0)--(1,0);
+		\draw[room,very thick] (0,.25)--(0,.44)--(.8,.44)--(.8,.25);
+		\node[room,above] at (.4,.44) {Each slack retains at least a fifth of its initial value};
+		\draw[change,very thick] (.75,-.25)--(.75,-.44)--(1,-.44)--(1,-.25);
+		\node[change,below] at (.875,-.44) {Cost gap at most $s/2$};
+		\foreach \x in {0,.75,.8,1}{\draw[network] (\x,-.09)--(\x,.09);}
+		\node[left] at (0,0) {$\vect X$};
+		\node[right] at (1,0) {$\vect Y$};
+		\node[below right] at (0,-.08) {$v=0$};
+		\node[below left] at (.75,-.08) {$3/4$};
+		\node[above right] at (.8,.08) {$4/5$};
+		\node[above] at (1,.08) {$1$};
+	\end{tikzpicture}
+
+% Page 15 in projected.tex
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,font=\small]
+		\draw[network,very thick] (0,0)--(10,0);
+		\draw[change,very thick] (0,0)--(.75,0) (9.25,0)--(10,0);
+		\foreach \p/\txt in {0/{-\delta},.75/0,3.55/{x_e},9.25/{u_e},10/{u_e+\delta}}{
+			\draw (\p,-.09)--(\p,.09);
+			\node[below] at (\p,-.09) {$\txt$};
+		}
+		\draw[<->,network] (0,.33)--node[above]{$l_e$}(3.55,.33);
+		\draw[<->,network] (3.55,.33)--node[above]{$r_e$}(10,.33);
+		\fill[room] (3.55,0) circle (2pt);
+		\draw[<->,room,thick] (1.775,-.75)--node[below] {permitted repair at $\tau=1/2$}(5.325,-.75);
+	\end{tikzpicture}
+
+% Page 16 in randomized.tex
+\begin{tikzpicture}[drawing]
+		\begin{scope}[xshift=-3.55cm]
+			\node at (0,1.75) {Heads, in cut coordinates};
+			\draw[faint,dashed] (-2.35,-.65) -- (2.35,.85);
+			\draw[arcflow] (-2.35,-.65) -- (-.94,-.2);
+			\draw[change,-{Stealth}] (-.94,-.2) -- (-.94,-1.15);
+			\draw[change,-{Stealth}] (2.35,.85) -- (2.35,-.70);
+			\fill[network] (-2.35,-.65) circle (2pt) node[above left] {$\vect x$};
+			\fill[network] (-.94,-.2) circle (2pt) node[above] {$\vect y$};
+			\fill[network] (2.35,.85) circle (2pt) node[left] {$\vect z$};
+			\node[change,right] at (-.94,-1.15) {$\vect x'$};
+			\node[change,left] at (2.35,-.70) {$\vect z'$};
+		\end{scope}
+		\draw[faint,thin] (0,-1.4) -- (0,2);
+		\begin{scope}[xshift=3.55cm]
+			\node at (0,1.75) {Tails, on one active arc};
+			\draw[faint,->] (-2.85,0) -- (2.8,0);
+			\draw[faint] (1.45,-.08) -- (1.45,.08) node[above] {$0$};
+			\draw[change,-{Stealth}] (-2.25,0) -- (-.5,0);
+			\fill[network] (-2.25,0) circle (2pt) node[above] {$p_e(\vect z)$};
+			\fill[network] (2.05,0) circle (2pt) node[below] {$p_e(\vect x)$};
+			\node[change,below] at (-.5,0) {$p_e(\vect z')$};
+		\end{scope}
+	\end{tikzpicture}
+
+% Page 17 in scaling.tex
+\begin{tikzpicture}[drawing]
+		\node[site] (i) at (0,0) {$i$};
+		\node[site] (j) at (3.4,0) {$j$};
+		\draw[arcflow] (i)--node[above] {$z_e$} node[below] {cost $c_e$} (j);
+		\draw[faint,->] (4.25,0)--(5.2,0);
+		\node[site] (x) at (6,0) {$i$};
+		\node[site] (y) at (11.4,0) {$j$};
+		\node[site] (p) at (8.7,1.3) {$v_e$};
+		\draw[fix] (p)--node[sloped,above] {$u_e-z_e$} node[sloped,below] {cost $0$} (x);
+		\draw[arcflow] (p)--node[sloped,above] {$z_e$} node[sloped,below] {cost $c_e$} (y);
+		\node[above=1mm of p] {supply $u_e$};
+		\node[below=1mm of x] {add $u_e$ to demand};
+	\end{tikzpicture}
+
+% Page 18 in star.tex
+\begin{tikzpicture}[drawing]
+		\foreach \x/\name in {0/s,3.4/v,6.8/w,10.2/t}{
+			\node[site] (\name) at (\x,0) {$\name$};
+		}
+		\node[site] (o) at (5.1,2.7) {$o$};
+		\foreach \name/\incap/\outcap in {s/1/2,v/2/1,w/1/1,t/1/1}{
+			\draw[fix] (o) to[bend right=13] node[midway,sloped,above,fill=white,inner sep=1pt] {$\incap$} (\name);
+			\draw[fix] (\name) to[bend right=13] node[midway,sloped,below,fill=white,inner sep=1pt] {$\outcap$} (o);
+		}
+		\node[below=1.5mm of w] {$b_w=0$};
+		\node[below=1.5mm of s] {$b_s=-1/2$};
+		\node[below=1.5mm of v] {$b_v=+1/2$};
+		\node[below=1.5mm of t] {$b_t=0$};
+	\end{tikzpicture}
+
+% Page 19 in wide.tex
+\begin{tikzpicture}[drawing,x=2.65cm,y=1.2cm]
+		\foreach \i in {-2,-1,0,1,2}{
+			\draw[tick,densely dotted] (\i,0) -- (\i,2.1);
+			\node[below] at (\i,0) {$\i$};
+		}
+		\foreach \i in {0,1,2}{
+			\draw[tick] (-2.05,\i) -- (2.05,\i);
+			\node[left] at (-2.05,\i) {$\i$};
+		}
+		\node[right] at (2.08,0) {$x/t$};
+		\fill[room!13] plot[domain=-2:2,samples=161] (\x,{1+(255/256)*((\x)^7+.5)/(1+(\x)^8)^(.875)})
+			-- plot[domain=2:-2,samples=161] (\x,{1+(255/256)*((\x)^7-.5)/(1+(\x)^8)^(.875)}) -- cycle;
+		\draw[network,very thick] plot[domain=-2:2,samples=161] (\x,{1+(255/256)*(\x)^7/(1+(\x)^8)^(.875)});
+		\draw[room,dashed,very thick] plot[domain=-2:2,samples=161] (\x,{(255/256)/(1+(\x)^8)^(.875)});
+		\draw[network,very thick] (-1.9,2.52) -- (-1.57,2.52) node[right] {$f$};
+		\draw[room,very thick,dashed] (-.98,2.52) -- (-.65,2.52) node[right] {$w$};
+		\filldraw[fill=room!13,draw=room!45] (0,2.41) rectangle (.26,2.63);
+		\node[right] at (.3,2.52) {$[f-w/2,f+w/2]$};
+	\end{tikzpicture}
+
+% Page 20 in optface.tex. Cost relative to the primary linear objective.
+\begin{tikzpicture}[drawing]
+	\node[site] (u) at (0,0) {$u$};
+	\node[site] (v) at (5,0) {$v$};
+	\draw[arcflow] (u) to[bend left=49] node[above] {$(1,Wc_e-1)$} (v);
+	\draw[arcflow] (u) -- node[above] {$(Ku_e-2,Wc_e)$} (v);
+	\draw[arcflow] (u) to[bend right=49] node[below] {$(1,Wc_e+1)$} (v);
+	\begin{scope}[xshift=6.9cm,yshift=.52cm]
+		\draw[faint,->] (-.15,0) -- (5.9,0) node[right,network] {$y_e$};
+		\draw[faint,->] (0,-1.7) -- (0,.6) node[above right,network] {Cost minus $Wc_e y_e$};
+		\draw[faint,dashed] (0,-1.25) node[left,network] {$-1$} -- (.9,-1.25) -- (.9,0)
+			(4.5,-1.25) -- (4.5,0);
+		\draw[change,line width=1.2pt] (0,0) -- (.9,-1.25) -- (4.5,-1.25) -- (5.4,0);
+		\node[above,network] at (0,.01) {$0$};
+		\node[above,network] at (.9,.01) {$1$};
+		\node[above,network] at (4.11,.01) {$Ku_e-1$};
+		\node[above,network] at (5.45,.01) {$Ku_e$};
+		\foreach \x/\y in {0/0,.9/-1.25,4.5/-1.25,5.4/0}
+			\fill[change] (\x,\y) circle (1.7pt);
+	\end{scope}
+\end{tikzpicture}
+\end{document}

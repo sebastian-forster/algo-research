@@ -1,11 +1,11 @@
 % One static system of coordinates for a complete refinement
 \subsection{Randomized refinement with fixed cuts}\label{sec:random}
 
-Can we use just one family of cuts to reduce the error from $G$ to $G/4$?
-If we test the current gradient on a family built for the initial weights, an arc whose weight has grown may cause trouble.
-Instead, we use the family to express the unknown price change.
-We need this representation only in the proof.
-The algorithm works with individual coordinates and need never decide which cut is best.
+Testing a gradient on a family of cuts built for the initial weights becomes unreliable when some arcs grow much heavier.
+There is another way to use the family.
+We can represent price changes as linear combinations of its cut indicators.
+To prove progress we need only show that the unknown target change has a short representation.
+The algorithm works with individual coordinates and never has to find the best cut.
 
 \begin{theorem}\label{thm:random}
 	Let $h=\log_2 N$, with $N$ a sufficiently large power of two polynomial in the input size and large enough to cover the weight range in Lemma~\ref{lem:coords}.
@@ -30,7 +30,7 @@ We keep the interpolation fraction fixed and use the stored derivative directly,
 The resulting bias will enter the proof explicitly.
 
 \subsubsection{The same tests as coordinates}
-There is a second, useful interpretation.
+Consider first the cuts of a tree sparsifier.
 Given prices on the terminals, extend every upper level set separately by a cheapest tree cut.
 Add their indicators with the original gap coefficients, including the constant.
 The resulting tree prices agree with the given prices, and their weighted total variation is at most $A$ times that on the graph, by the triangle inequality.
@@ -81,8 +81,7 @@ For the comparison prices $\vect U=\sigma\vect P_0+(1-\sigma)\vect Y$, there are
 	\norm{\vect v_*}_1\le A_{\rm rnd}\norm{\vect q}_1\le RDt,
 \]
 where $R=4\max\{1,A_{\rm rnd}\}$.
-Indeed $\sum_e q_e^2/(1-q_e)\le G$ implies
-$\norm{\vect q}_1^2\le G(D+\norm{\vect q}_1)$ by Cauchy--Schwarz.
+The last inequality uses $\norm{\vect q}_1\le 2Dt$ from \secref{descent}.
 
 Use the same penalty $Z$ near the pole, with $w=1+Z'$ and $\kappa=128h/\sigma$.
 Thus $w(p)$ interpolates the powers of two at integer values of $\kappa[p-1+\sigma]_+$.
@@ -101,20 +100,29 @@ By \eqref{eq:shift} and $u_e<1-\sigma$,
 \end{equation}
 
 % Only the derivative of the mirror function is needed by the algorithm.
-\paragraph{The mirror point}
-Recall the relative entropy calculation in \secref{weights}.
-A price coordinate can now be negative, so we cannot directly take its logarithm.
-We want a distance that grows like relative entropy for large magnitudes but still permits small additive changes near zero.
-We use the piecewise quadratic version below because its derivative and inverse use elementary operations.
+\lesson{The mirror point}
+Write $\vect x$ for the current coordinates and $\vect z$ for the point that accumulates the gradient information.
+We will add increments to its score $\nabla\Phi(\vect z)$ for a separable convex function~$\Phi$, recovering $\vect z$ by inverting one derivative at a time.
+Squared distance would be too expensive.
+A single entry of $\vect v_*$ of size $RDt$ could contribute $R^2DG$ to the initial squared distance, yet our budget is only $\softO(G)$.
 
-Call the first point $\vect x$ and the second, the \emph{mirror point}, $\vect z$.
-We will add increments to $\nabla\Phi(\vect z)$ for a separable convex function~$\Phi$.
-Given a gradient increment, we recover the new $\vect z$ by inverting $\nabla\Phi$ separately in each coordinate.
-We need a function that grows much more slowly than a quadratic.
-Indeed, one entry of $\vect v_*$ could be as large as $RDt$, whose square is $R^2DG$.
-We want the initial distance to be only $\softO(G)$.
+A signed version of exponential weights suggests a distance with slower growth.
+The quantities we learn are now signed cut coefficients instead of the nonnegative arc amounts of \secref{learner}.
+Represent one coefficient by $z=t(a^+-a^-)$ with $a^\pm\ge1$.
+Charge $t^2\sum_{\pm}(a^\pm\log a^\pm-a^\pm+1)$.
+At fixed $z$ we can decrease both weights equally until the smaller one reaches one.
+This minimizes the charge and gives
+\[
+	\chi(z)=t^2\big[(1+|z|/t)\ln(1+|z|/t)-|z|/t\big].
+\]
+With score $\theta=\chi'(z)$ the two weights are $\max\{1,\exp(\pm\theta/t)\}$.
+Subtracting $\alpha g$ from the score multiplies the two exponentials by $\exp(\mp\alpha g/t)$.
+Apply the floor at one only when reading the weights.
+Updating a floored value would lose the information needed when the sign changes.
+This is a constrained version of the signed exponential construction of Ghai et al.~\cite[Theorem~20]{Ghai}.
 
-Here is a piecewise quadratic version of Wice's choice.
+For the actual updates we rescale the score so that an increase of $t$ doubles the corresponding exponential, then interpolate linearly between successive doublings.
+This gives a piecewise quadratic version of Wice's mirror function.
 Set $\Phi(\vect z)=\sum_i\varphi(z_i)$, with $\varphi(0)=\varphi'(0)=0$ and continuous derivative given by
 \[
 	\varphi''(s)=2^{-k}\quad\text{for}\quad
@@ -130,16 +138,19 @@ Put $\mu_i=1+|z_i|/t$ and define the distance
 \]
 This nonnegative quantity is the error of the tangent plane at~$\vect z$ when evaluated at~$\vect v_*$.
 
-We record two bounds on this distance.
-The curvature of $\varphi$ lies between one and two times that of
-$\chi(s)=t^2[(1+|s|/t)\ln(1+|s|/t)-|s|/t]$.
+The score update alone need not keep $\matr M\vect z<\onesvec$.
+We will therefore interpolate toward $\vect z$ from a point in the domain, using Wice's coupling~\cite[Section~4]{Wice26} in the tradition of Allen-Zhu and Orecchia~\cite{Allen-ZhuO17}.
+
+The following estimates hold for any comparison point $\vect v_*$ with $\norm{\vect v_*}_1\le RDt$.
+The curvature of $\varphi$ lies between one and two times that of $\chi$.
 Integrating twice gives the same comparison of tangent errors.
 Hence
 \begin{align}
 	B_\Phi(\vect v_*,\zerovec)&\le 2Rt^2D\ln(1+RD),\label{eq:random-start}\\
 	B_\Phi(\vect v_*,\vect z)&\ge t^2\left(\tfrac12\sum_i\mu_i-n_c-RD\right).\label{eq:random-radius}
 \end{align}
-For the latter bound, the tangent error of $\chi$ in coordinate~$i$, divided by $t^2$, is smallest for matching signs.
+The first bound uses $\chi(v_{*,i})\le t|v_{*,i}|\ln(1+RD)$.
+For the second, the tangent error of $\chi$ in coordinate~$i$, divided by $t^2$, is smallest for matching signs.
 Writing $a=1+|v_{*,i}|/t$, this minimum is $\mu_i-a-a\ln(\mu_i/a)\ge\mu_i/2-a$.
 
 If $\nabla\Phi(\vect z')=\nabla\Phi(\vect z)+\vect \omega$ and $\norm{\vect \omega}_\infty\le t/2$, then
@@ -152,7 +163,7 @@ The derivative of the distance with respect to $s$ is $\vect \omega\tran(\vect z
 The inverse slope in coordinate~$i$ is at most $1+|z_i(s)|/t\le 2\mu_i$, since the logarithm of this last scale changes by at most $|\omega_i|/t$.
 Integrate once more.
 
-\paragraph{The role of interpolation}
+\lesson{The role of interpolation}
 Use the potential
 \[
 	\mathcal P=f(\vect x)-V_*+B_\Phi(\vect v_*,\vect z).
@@ -211,36 +222,13 @@ where $s_M$ bounds the number of nonzeros in a row of~$\matr M$.
 A larger $H_0$ obtained from binary lengths suffices.
 Put $\gamma=K^{-32}$, $\alpha=\gamma/D$, and $T_0=H/\alpha=\softO(D)$.
 
-\figref{random-choices} shows the two possible moves of \algref{random}.
+\figref{random-choices} shows the two possible moves of \algorithmref{random}.
 On heads we move from $\vect y$ and $\vect z$ along the same coordinate.
 On tails only the mirror point can move, possibly in several coordinates.
 
 \begin{figure}[htb]
 	\centering
-	\begin{tikzpicture}[drawing]
-		\begin{scope}[xshift=-3.55cm]
-			\node at (0,1.75) {Heads, in cut coordinates};
-			\draw[faint,dashed] (-2.35,-.65) -- (2.35,.85);
-			\draw[arcflow] (-2.35,-.65) -- (-.94,-.2);
-			\draw[change,-{Stealth}] (-.94,-.2) -- (-.94,-1.15);
-			\draw[change,-{Stealth}] (2.35,.85) -- (2.35,-.70);
-			\fill[network] (-2.35,-.65) circle (2pt) node[above left] {$\vect x$};
-			\fill[network] (-.94,-.2) circle (2pt) node[above] {$\vect y$};
-			\fill[network] (2.35,.85) circle (2pt) node[left] {$\vect z$};
-			\node[change,right] at (-.94,-1.15) {$\vect x'$};
-			\node[change,left] at (2.35,-.70) {$\vect z'$};
-		\end{scope}
-		\draw[faint,thin] (0,-1.4) -- (0,2);
-		\begin{scope}[xshift=3.55cm]
-			\node at (0,1.75) {Tails, on one active arc};
-			\draw[faint,->] (-2.85,0) -- (2.8,0);
-			\draw[faint] (1.45,-.08) -- (1.45,.08) node[above] {$0$};
-			\draw[change,-{Stealth}] (-2.25,0) -- (-.5,0);
-			\fill[network] (-2.25,0) circle (2pt) node[above] {$p_e(\vect z)$};
-			\fill[network] (2.05,0) circle (2pt) node[below] {$p_e(\vect x)$};
-			\node[change,below] at (-.5,0) {$p_e(\vect z')$};
-		\end{scope}
-	\end{tikzpicture}
+	\includegraphics[page=16,alt={Two possible updates of the main point and the mirror point. A large negative drop at the mirror point moves closer to zero on tails.}]{diagrams.pdf}
 	\caption{A step on heads uses one cut.
 		On tails the drop at the mirror point can be far below zero even when the main drop is near one.
 		The mirror update then increases this drop toward zero.
@@ -248,29 +236,34 @@ On tails only the mirror point can move, possibly in several coordinates.
 	\label{fig:random-choices}
 \end{figure}
 
-\begin{algorithm2e}[htb]
+\begin{algorithm}[htb]
+	\small
 	\caption{A refinement using stored derivatives}\label{alg:random}
-	Set $\vect x=\vect z=\zerovec$ and refresh all arcs\;
-	Choose $k_*$ uniformly from $\{1,\ldots,T_0\}$, independently of the updates\;
-	\For{$k=1,\ldots,T_0$}{
-		Define $\vect y=(\vect x+\alpha\vect z)/(1+\alpha)$ implicitly\;
-		\If{$k=k_*$}{Save $\vect P(\vect y)$\;}
-		\eIf{a fair coin comes up heads}{
-			Draw $i$ with probability $\ell_i/L$ and set $a=-\bar g_i/\ell_i$\;
-			Set $\vect x\gets\vect y+a\vect e_i$ and add $\alpha La\vect e_i$ to $\nabla\Phi(\vect z)$\;
-		}{
-			Draw $e$ with probability $r_e/(KD)$, taking no arc with the remaining probability\;
-			\If{an arc $e$ was drawn}{
-				\If{$e$ is active and $|p_e(\vect z)|\ge4$}{
-					Add $-\gamma w_e p_e(\vect z)\matr M_{e,:}\tran/r_e^2$ to $\nabla\Phi(\vect z)$\;
-				}
-				Refresh $e$ at $\vect x$\;
-			}
-		}
-		Refresh all other arcs due at the new $\vect x$ and update the sampling weights\;
-	}
-	\Return the saved prices\;
-\end{algorithm2e}
+	\begin{algorithmic}[1]
+		\State Set $\vect x=\vect z=\zerovec$ and refresh all arcs
+		\State Choose $k_*$ uniformly from $\{1,\ldots,T_0\}$, independently of the updates
+		\For{$k=1,\ldots,T_0$}
+			\State Define $\vect y=(\vect x+\alpha\vect z)/(1+\alpha)$ implicitly
+			\If{$k=k_*$}
+				\State Save $\vect P(\vect y)$
+			\EndIf
+			\If{a fair coin comes up heads}
+				\State Draw $i$ with probability $\ell_i/L$ and set $a=-\bar g_i/\ell_i$
+				\State Set $\vect x\gets\vect y+a\vect e_i$ and add $\alpha La\vect e_i$ to $\nabla\Phi(\vect z)$
+			\Else
+				\State Draw $e$ with probability $r_e/(KD)$, taking no arc with the remaining probability
+				\If{an arc $e$ was drawn}
+					\If{$e$ is active and $|p_e(\vect z)|\ge4$}
+						\State Add $-\gamma w_e p_e(\vect z)\matr M_{e,:}\tran/r_e^2$ to $\nabla\Phi(\vect z)$
+					\EndIf
+					\State Refresh $e$ at $\vect x$
+				\EndIf
+			\EndIf
+			\State Refresh all other arcs due at the new $\vect x$ and update the sampling weights
+		\EndFor
+		\State \Return the saved prices
+	\end{algorithmic}
+\end{algorithm}
 
 The pseudocode uses the values at the start of the iteration for both updates.
 Here $\vect e_i$ denotes a unit vector and $\matr M_{e,:}$ is the row indexed by~$e$.
@@ -330,7 +323,7 @@ These estimates use $T_0=HK^{32}D$, $H\le K$ and the definition of~$\vect y$.
 	If $q_e\ge1/8$ it contributes at least $1/56$ to the initial error.
 	Otherwise $s_e=(1-p_e(\vect x))/(1-q_e)\le6/7$ and it contributes at least $\phi(6/7)>1/100$ to the current objective gap.
 	Thus there are at most $200HG$ active arcs.
-	Integrating over an interval of length $1/\kappa$ gives $w(p)\le4+4\kappa Z(p)$.
+	As in \secref{descent}, $w(p)\le2+2\kappa Z(p)$.
 	Consequently
 	\[
 		\sum_{\rm active}w_e\le(1600+8\kappa)HG .
@@ -342,7 +335,9 @@ These estimates use $T_0=HK^{32}D$, $H\le K$ and the definition of~$\vect y$.
 
 	To bound $L$ it remains to bound the stored gradient.
 	At $\vect x$ write $p=p_e(\vect x)$ and $s=(1-p)/(1-q_e)$.
-	Since $\phi(s)\ge(s-1)^2/(2\max\{1,s\})$ by integration,
+	The elementary bound $\log u\le u-1$ gives
+	$\phi(s)=(\sqrt s-1)^2+2\phi(\sqrt s)\ge(\sqrt s-1)^2$.
+	Factoring $s-1$ yields
 	\[
 		|j(p)-j(q_e)|=\frac{|s-1|}{1-p}
 		\le\frac{2}{\sigma}\sqrt{2\phi(s)(1+s)} .
@@ -375,7 +370,7 @@ Collect the two errors caused by using old derivatives in
 The first accounts for using an old derivative in the coordinate step.
 The second bounds the bias in the mirror step.
 
-\paragraph{Heads}
+\lesson{Heads}
 Substituting $a=-\bar g_i/\ell_i$ in~\eqref{eq:random-smooth} and completing a square gives
 \[
 	f(\vect x')\le f(\vect y)-I/4+(g_i-\bar g_i)^2/\ell_i .
@@ -390,7 +385,7 @@ Combining \eqref{eq:random-couple} and \eqref{eq:random-shift}, and averaging wi
 \end{equation}
 Indeed, the extra linear term is $\alpha\vect \varepsilon\tran(\vect z-\vect v_*)$.
 
-\paragraph{Tails}
+\lesson{Tails}
 The troublesome arcs are those that are active and have $|p_e(\vect z)|\ge4$.
 Let $E_+$ denote their set and define
 \[
@@ -488,7 +483,7 @@ For active arcs the slope and the second bound of \eqref{eq:random-fresh} give
 	Summing the bounds proves the lemma.
 \end{proof}
 
-\paragraph{The price of waiting for a refresh}
+\lesson{The price of waiting for a refresh}
 Include the quantity $\mathcal R=\sum_{\rm active}w_e\tau_e^2$ in the potential.
 With probability at least $\theta_e=r_e/(2KD)$ the arc is refreshed and its counter becomes zero.
 Otherwise its weight and activity are unchanged and the counter grows by at most $\alpha\lambda_e$.
@@ -539,7 +534,7 @@ Consequently the probability that all iterations are admitted but the saved poin
 This is the benefit of the fixed weight in~\eqref{eq:random-couple}.
 We control the error directly at a uniformly random iteration, including the early ones.
 
-\paragraph{Sampling without reading a column}
+\lesson{Sampling without reading a column}
 Store cumulative weights in balanced binary trees.
 A cut draw uses the $\ell_i$.
 For an arc draw use leaves of weight $w_e$ for individual arcs, leaves of weight $\mu_i$ for nonzero columns, and a dummy leaf bringing the sum to~$KD$.
@@ -553,7 +548,7 @@ The mirror map and its inverse take polylogarithmic time by scanning their dyadi
 The formula for $w$ also has only $O(h)$ pieces below the pole.
 Saving the prices once takes $\softO(D)$ work by the vertex membership lists.
 
-\paragraph{Two clocks per coordinate}
+\lesson{Two clocks per coordinate}
 We implement \eqref{eq:random-fresh} by Wice's two clocks~\cite[Section~5.1.2]{Wice26}.
 One adds the absolute change of $x_i$ in each iteration.
 The other adds only $|a|$ when the coordinate step selects~$i$.
@@ -589,7 +584,7 @@ Update the global heap for all these changes before processing due reports.
 Recompute a prediction also when a refresh changes the minimum deadline of a position clock.
 This costs polylogarithmic time per changed coordinate or deadline.
 
-\paragraph{Counting clock events}
+\lesson{Counting clock events}
 Charge a due report to the incidence that triggered it.
 For position clocks the charge is at least $\gamma t/s_M$ in absolute movement times $|M_{ei}|$.
 Intervals charged to the same incidence are disjoint.
@@ -608,7 +603,7 @@ Count at most $D$ refreshes separately in the last step.
 There are also at most $T_0$ random refreshes.
 Thus all operations cost $\softO(D)$ in total.
 
-\paragraph{Enforcing the bound}
+\lesson{Enforcing the bound}
 Abort on undefined operations, invalid distributions or exhaustion of the proved work budget.
 Compare each binary sampling probability with a uniform fraction, aborting if $4h$ random bits do not decide.
 The abort probability is at most $2^{-4h}$ per decision and $N^{-2}$ in total for large~$N$.

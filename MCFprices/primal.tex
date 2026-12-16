@@ -1,0 +1,209 @@
+\section{Validated simulation of a primal interior-point method}\label{sec:primal}
+
+Once Alice and Bob have agreed on a division of the net inflows in \secref{two}, they can choose their arc amounts privately.
+We now require each owner to know its part of a strictly feasible flow after \emph{every} step of a primal interior-point method.
+Even exchanging one number per step could exceed the entire communication budget of Theorem~\ref{thm:two}.
+Each validated division gives a direction for an entire batch of steps, with each party knowing its own entries.
+Two short tables then determine all the step sizes in the batch.
+
+\begin{theorem}\label{thm:primal}
+	Under the assumptions of Theorem~\ref{thm:two}, a deterministic protocol gives the same outputs in $O(n\log^4 n)$ bits and polynomial local bit computation.
+	If the demands sum to zero, the protocol maintains a strictly feasible flow on the network of \secref{two-length}, from the midpoint to within $1/2$ of the augmented optimum cost.
+	The owners recover their parts of all $O(m\log^3 n)$ primal updates using $O(\log n)$ circulation directions, where $m$ counts the augmented arcs.
+\end{theorem}
+
+\lesson{The primal step}
+We use the potential and the update of Chen et al.~\cite[arXiv version, Section~4, equation~(9), Definition~4.2 and Theorem~4.3(2)]{ChenKLPGS25}.
+Each batch has its own lower bound $F$ on the augmented optimum~$\OPT$.
+We use a rational exponent to simplify the bit analysis.
+We count steps directly along each segment.
+
+Choose a public integer $U\ge2$ polynomial in $n$ that bounds the augmented capacities and absolute costs.
+Set $H=mU\ge4$, $\alpha=1/(1000\lceil\log_2 H\rceil)$ and $\kappa=\alpha/4$.
+For a strictly feasible flow~$\vect f$ put $d_e^-=f_e$, $d_e^+=u_e-f_e$ and $s_{\vect f}=\vect c\tran\vect f-F$.
+Whenever we take a step, $s_{\vect f}>0$.
+Define, with the natural logarithm,
+\[
+	\Psi_F(\vect f)=20m\log s_{\vect f}+\sum_{e,\pm}(d_e^\pm)^{-\alpha},
+	\qquad \vect g=\nabla\Psi_F(\vect f),\qquad
+	\ell_e=\sum_\pm(d_e^\pm)^{-1-\alpha}.
+\]
+The logarithm rewards progress toward $F$.
+The two inverse powers make a change near a capacity bound expensive, and $\ell_e$ measures that sensitivity.
+A circulation is a signed change of arc amounts that preserves every vertex balance.
+An update uses a nonzero circulation $\vect h$ and an approximate gradient $\widetilde{\vect g}$ satisfying
+\begin{equation}\label{eq:primal-step}
+	|\widetilde g_e-g_e|\le\kappa\ell_e/8,\qquad
+	\widetilde{\vect g}\tran\vect h\le-\kappa\sum_e\ell_e|h_e|,\qquad
+	\vect f^+=\vect f+\frac{\kappa^2\vect h}{50|\widetilde{\vect g}\tran\vect h|}.
+\end{equation}
+The distinction between a circulation and a single cycle matters here.
+In a sign-compatible cycle decomposition the ratio in~\eqref{eq:primal-step} is a length-weighted average of the cycle ratios.
+Some cycle is at least as good.
+We use the freedom to take the whole circulation, choosing a trajectory the parties can simulate without having to reconstruct the choices of a prescribed cycle oracle.
+
+\lesson{Choosing a batch with the existing protocol}
+Run \algorithmref{two} unchanged through the last accepted division, including the initial check that the demands sum to zero.
+Carry a separate primal flow $\vect X$, initially the midpoint.
+At multiplier~$T$ the invariant is
+\[
+	0\le \vect c\tran\vect X-\OPT\le s,\qquad s=64n/T .
+\]
+This holds initially since $T=1/\mathcal C$.
+We must halve the bound before doubling~$T$.
+
+Let $E_i$ be the arcs of owner $i$ and $\vect d_i$ its vector of net inflows in the division accepted at $T$.
+For these net inflows each owner computes a minimum-cost vertex of its private flow polytope.
+Their union~$\vect Y$ is feasible and costs at most $\OPT+s/4$ by Lemma~\ref{lem:two-cost}.
+In particular $\vect c\tran\vect Y-s/4$ is a certified lower bound on $\OPT$.
+There is no need to go all the way to $\vect Y$, which may saturate some arcs.
+As illustrated in \figref{primal}, the batch in \algorithmref{primal} stops as soon as it has covered three quarters of the segment, or skips the segment if the cost gain $G$ is small.
+Here $D(v)$ approximates the directional derivative of the potential at fraction $v$ of the way to $\vect Y$.
+
+\begin{algorithm}[htb]
+	\small
+	\caption{A primal batch at an accepted division}\label{alg:primal}
+	\begin{algorithmic}[1]
+		\State $s\gets64n/T$
+		\State Each owner finds its part of $\vect Y$ and sends the cost description below
+		\State $G\gets\vect c\tran(\vect X-\vect Y)$
+		\State $F\gets\vect c\tran\vect Y-s/4$
+		\If{$G>s/4$}
+			\State Each owner sets $\vect h_i\gets\vect Y_i-\vect X_i$ and sends its derivative table
+			\State $v\gets0$
+			\While{$v<3/4$}
+				\State Compute $D(v)$ from the public data and the two tables
+				\State $v\gets v+\kappa^2/(50|D(v)|)$
+			\EndWhile
+			\State $\vect X\gets(1-v)\vect X+v\vect Y$ on the private arcs and public net inflows
+		\EndIf
+		\State At the last multiplier apply \algorithmref{two-recover} to $\vect X$ and its division
+	\end{algorithmic}
+\end{algorithm}
+
+If $G\le s/4$, the current gap is at most $s/2$.
+Otherwise $\vect h=\vect Y-\vect X$ is a circulation with cost $-G$.
+For $v\ge3/4$ on the segment $\vect f=\vect X+v\vect h$ its gap is at most $s/4+(1-v)s\le s/2$.
+The new division is public by interpolation of the old one and the accepted one, starting with the public division at the midpoint.
+The last multiplier lies in $[64n,128n)$, so the final gap is at most $1/2$.
+It remains to show that the steps are admissible and that the parties can agree on their sizes cheaply.
+
+\begin{figure}[htb]
+	\centering
+	\includegraphics[page=14,alt={A segment from the current flow to the private optimum. The last step of a batch stops between three quarters and four fifths of the way along it.}]{diagrams.pdf}
+	\caption{A batch ends in the shaded interval.
+		The first step to reach $v\ge3/4$ halves the bound on the gap.
+		Stopping before $4/5$ preserves room for the next batch even when $\vect Y$ lies on the boundary.}
+	\label{fig:primal}
+\end{figure}
+
+\lesson{Making the gain public}
+The total cost of the midpoint is public.
+The division can have long denominators, so even the exact cost of $\vect Y$ may be too long to send directly.
+At a private vertex solution $\vect Y_i$, the strictly interior arcs form an undirected forest, since a cycle would permit motion in both directions.
+Starting with price zero at a root in each tree, integrate the costs to obtain integer prices $\vect p_i$ with $\vect a_e\tran\vect p_i=c_e$ on this forest.
+For the accepted division $\vect d_i$,
+\[
+	\vect c_i\tran\vect Y_i
+	=\vect p_i\tran\vect d_i+
+	\sum_{e\in E_i:\,Y_e=u_e}(c_e-\vect a_e\tran\vect p_i)u_e.
+\]
+Only the prices and the integer sum on the right need to be sent.
+Both have $O(\log H)$ bits per entry, regardless of the denominators of the public division.
+This makes $G$ public and the parties update the cost of $\vect X$ by subtracting $vG$.
+
+\lesson{Validity over a whole segment}
+For $0\le v\le4/5$ every slack retains at least a fifth of its starting value, by feasibility of $\vect Y$.
+Since $n\le H$ and $\mathcal C\le 3H^2$, we have $80n\mathcal C\le H^7$.
+Doubling $T$ from $1/\mathcal C$ up to the first value at least $64n$ takes at most $7\log_2 H+2$ multipliers.
+Inductively, as long as each batch ends by $v=4/5$, the initial slacks of at least $1/2$ give $H^{-24}\le d_e^\pm\le H$ on all these segments and $(d_e^\pm)^{\pm\alpha}\in[1/2,2]$.
+Moreover
+\[
+	s_{\vect f}=(1-v)G+\vect c\tran\vect Y-F=(1-v)G+s/4.
+\]
+Since $G>s/4$ and $s>1/2$, the logarithm stays well defined.
+
+Write $\vect z=\vect Y-\vect f=(1-v)\vect h$ and $L_{\vect z}=\sum_e\ell_e|z_e|$.
+For each changed arc let $d_e$ be the slack shrinking toward $\vect Y$.
+Then $|z_e|\le d_e$.
+As in Chen et al.~\cite[arXiv version, Lemma~4.7]{ChenKLPGS25}, adding $\alpha L_{\vect z}$ to the derivative cancels the contribution of the growing slack.
+For $v<3/4$ we obtain
+\[
+	\vect g\tran\vect z+\alpha L_{\vect z}
+	=-20m\frac{(1-v)G}{s_{\vect f}}
+	+2\alpha\sum_{z_e\ne0}|z_e|d_e^{-1-\alpha}
+	\le -4m+4\alpha m .
+\]
+Here $(1-v)G>s/16$, so the fraction in the first term exceeds $1/5$.
+Thus every surrogate satisfying the coordinate error in~\eqref{eq:primal-step} gives
+$-\widetilde{\vect g}\tran\vect z\ge3m+\kappa L_{\vect z}$.
+This proves the ratio requirement.
+The step advances by at most $\kappa^2/(150m)$ of the remaining displacement, so it ends before $v=4/5$.
+
+\lesson{Counting the steps}
+We can count updates directly along the segment, using the small relative changes of Chen et al.~\cite[arXiv version, Lemma~4.4]{ChenKLPGS25}.
+In a step from $v$ to $v'$ write $D(v)=\widetilde{\vect g}\tran\vect h$.
+Then~\eqref{eq:primal-step} gives
+\[
+	(v'-v)|D(v)|=\kappa^2/50,\qquad
+	(v'-v)\sum_e\ell_e(v)|h_e|\le\kappa/50 .
+\]
+Every slack $d$ changes by at most $2\kappa d/50$, since $d^{-\alpha}\ge1/2$.
+Thus $\ell_e(v)\le(3/2)\ell_e(w)$ throughout the step.
+The logarithmic term contributes at most $20m/(1-v)\le80m$ in absolute value to $D(v)$.
+Including the gradient error gives
+\[
+	|D(v)|\le 80m+2\alpha\sum_e\ell_e(w)|h_e|
+	\qquad (v\le w\le v').
+\]
+The right side integrates to $O(m)$ over $[0,4/5]$.
+Indeed each slack varies monotonically, and $\alpha d^{-1-\alpha}|h_e|$ is the absolute derivative of $d^{-\alpha}\in[1/2,2]$.
+The constant integrates to $64m$ and the $2m$ slack powers vary by at most $3/2$ each, so the integral is at most~$70m$.
+Each step accounts for at least $\kappa^2/50$ of this integral on a disjoint interval.
+Hence each batch finishes in $O(m/\kappa^2)$ steps, giving $O(m\log^3 H)$ steps in total.
+
+\lesson{Reconstructing the step sizes}
+Both parties can compute the derivative $-20mG/s_{\vect f}$ of the logarithmic term exactly.
+Only the slack derivatives depend on private flows.
+Each party tabulates its contribution at geometrically spaced public points.
+
+Partition $[0,4/5]$ starting with $[0,H^{-40}]$.
+Thereafter multiply the left endpoint by $1+2^{-14}$ to get the next endpoint, truncating the last interval at $4/5$.
+For each left endpoint $a$, owner $i$ sends
+\[
+	\alpha\sum_{e\in E_i} h_e\bigl((u_e-f_e(a))^{-1-\alpha}
+		-f_e(a)^{-1-\alpha}\bigr),
+	\qquad \vect f(a)=\vect X+a\vect h ,
+\]
+to absolute error $H^{-60}$ on a grid of this spacing.
+At $v$, take the entries for the largest left endpoint at most $v$.
+Add both to the exact logarithmic derivative and round to the same grid to obtain $D(v)$.
+
+To check~\eqref{eq:primal-step}, we need only exhibit a suitable $\widetilde{\vect g}$ with $D(v)=\widetilde{\vect g}\tran\vect h$.
+Every slack changes by at most a $1/4000$ fraction within one interval.
+On the first interval use $|h_e|\le H$ and $d_e^\pm\ge H^{-24}$.
+On every other interval a slack is a nonnegative linear combination of $v$ and $1-v$, both of which change by at most this fraction.
+Consequently replacing each inverse power at $v$ by its value at $a$ introduces relative error at most $1/1000$.
+This costs at most $\alpha\ell_e/1000\le\kappa\ell_e/16$ in gradient coordinate~$e$.
+The remaining scalar error $E$ has magnitude at most $3H^{-60}$.
+It equals the dot product of $\vect h$ with $-E\vect c/G$, whose coordinates have magnitude at most $\kappa\ell_e/16$ since $G>1/8$, $\ell_e\ge H^{-2}$ and $\kappa\ge H^{-8}$.
+This proves the claim without requiring either party to know the other party's gradient.
+
+\lesson{Bit costs and exact recovery}
+All table entries and $D(v)$ have polynomial magnitude by the slack and gap bounds.
+Each table therefore costs $O(\log^2 H)$ bits for $O(\log H)$ entries.
+To form an entry it suffices to enclose the sum in a rational interval of width $H^{-60}$ and round its midpoint.
+Each inverse power can be enclosed by bisection with rational powering since $1/\alpha$ is an integer of order $\log H$.
+Since the combined derivative is rounded before division, each increment of $v$ is a rational with $O(\log H)$ bits in numerator and denominator, so the sum of all increments in a batch has polynomial bit length.
+Interpolating over the batches preserves polynomial bit lengths as the denominators multiply only once per batch.
+The private vertices can be computed by polynomial-time rational linear programming with successive minimization of coordinates to break ties.
+
+\Needspace{9\baselineskip}
+In total, the tables cost $O(\log^3 H)$ bits and the cost descriptions $O(n\log^2 H)$ bits.
+Together with the validated divisions this gives $O(n\log^4 n)$ bits.
+Finally, the recovery in \secref{two-round} works for any feasible flow of cost gap strictly below one with public division.
+It rounds $\vect X$ without increasing cost and tests whether the integral optimum uses the star.
+The return path in \secref{two} gives the maximum-flow statement.
+This proves Theorem~\ref{thm:primal}.
+The additional information over the protocol of \secref{two} is the entire sequence of feasible primal iterates.
+Finding the directions already uses the accepted divisions, so this construction gives no independent way to implement a general cycle oracle.

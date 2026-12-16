@@ -1,0 +1,93 @@
+\subsection{Exponential weights for affine losses}\label{sec:hek}
+
+When a set receives too little flow, we would like the next proposal to send more flow into it.
+The next proposal should also take account of the shortages we have already seen.
+We use exponential weights to keep track of these requirements.
+Only a special case of the online learning problem of van der Hoeven, van Erven and Kotłowski~\cite[Section~2]{HoevenEK18} is needed.
+
+\lesson{The online problem}
+The learner chooses a prediction $\vect x_t$ in a convex set $\mathcal W\subseteq\mathbb R^q$.
+It then sees an affine function $\ell_t$ and pays $\ell_t(\vect x_t)$.
+The function may depend on the prediction.
+We compare the learner's cumulative loss over $k$ rounds with the loss of playing the same point $\vect f\in\mathcal W$ on every round.
+We call $\vect f$ the \emph{comparator}.
+
+Think of every vector $\vect z\in\mathbb R^q$ as a proposal.
+Instead of keeping a weight for each of finitely many experts, the learner keeps a probability distribution $Q_t$ over proposals and predicts its mean.
+Only the mean has to belong to~$\mathcal W$.
+In particular, we specify $\ell_t$ on the entire space.
+Write $\mathcal P$ for the convex family of distributions with finite mean in~$\mathcal W$.
+
+\lesson{The update}
+Fix a learning rate $\eta>0$ and a prior $Q_1\in\mathcal P$.
+The \emph{greedy} rule of~\cite[Figure~1 and Equation~(2)]{HoevenEK18} gives greater weight to proposals with smaller loss,
+\begin{equation}\label{eq:hek-tilt}
+	\mathrm d\widetilde Q_{t+1}(\vect z)
+	=\frac{\exp(-\eta\ell_t(\vect z))}{Z_t}\,\mathrm d Q_t(\vect z),
+	\qquad Z_t=\E_{Q_t}\exp(-\eta\ell_t).
+\end{equation}
+The new mean might violate a constraint.
+Restore it by choosing the closest admissible law in relative entropy,
+\begin{equation}\label{eq:hek-project}
+	Q_{t+1}=\arg\min_{Q\in\mathcal P}\KL(Q\Vert\widetilde Q_{t+1}),
+	\qquad
+	\KL(Q\Vert R)=\E_Q\log\frac{\mathrm dQ}{\mathrm dR}.
+\end{equation}
+Relative entropy is infinite unless $Q$ is absolutely continuous with respect to~$R$.
+When the new mean is already admissible, projection does nothing.
+
+\begin{theorem}[Fixed-rate greedy exponential weights, {\cite[Lemma~1, Equation~(4)]{HoevenEK18}}]\label{thm:hek}
+	Assume finite normalizers and unique updates.
+	Let $R\in\mathcal P$ have mean $\vect f$ and finite relative entropy to the prior and the unprojected laws.
+	If $\vect x_t=\E_{Q_t}\vect z$, then
+	\begin{equation}\label{eq:regret}
+		\sum_{t=1}^k\bigl(\ell_t(\vect x_t)-\ell_t(\vect f)\bigr)
+		\le \frac{\KL(R\Vert Q_1)}{\eta}+\sum_{t=1}^k M_t,
+		\qquad M_t=\ell_t(\vect x_t)+\frac{\log Z_t}{\eta}.
+	\end{equation}
+\end{theorem}
+
+The left side is the \emph{regret}.
+In the terminology of van der Hoeven, van Erven and Kotłowski~\cite[Section~2]{HoevenEK18}, $R$ is the \emph{comparator distribution}.
+Since $\ell_t$ is affine, the expected loss under $R$ is exactly the loss $\ell_t(\vect f)$ of its mean.
+The additional term for changing learning rates vanishes.
+The remaining error $M_t$ is called the \emph{mixability gap}.
+
+We record the one-step argument of~\cite[Appendix~A]{HoevenEK18} since we will use it again.
+Taking the expected logarithm of~\eqref{eq:hek-tilt} under $R$ gives
+\begin{align}
+	\eta\bigl(\ell_t(\vect x_t)-\ell_t(\vect f)-M_t\bigr)
+	&=\KL(R\Vert Q_t)-\KL(R\Vert\widetilde Q_{t+1})\notag\\
+	&\le\KL(R\Vert Q_t)-\KL(R\Vert Q_{t+1}).\label{eq:ewprogress}
+\end{align}
+The inequality is the projection property of relative entropy.
+We will verify it directly for our distributions.
+Summing gives~\eqref{eq:regret}.
+
+The gap has a useful interpretation when we predict the mean and the loss is affine.
+In the equality in~\eqref{eq:ewprogress}, take $R=Q_t$ for this one step, so that $\vect f=\vect x_t$.
+Then
+\[
+	\eta M_t = \KL(Q_t\Vert\widetilde Q_{t+1}).
+\]
+Thus we can measure both the progress toward a comparator and the cost of changing the prediction in relative entropy.
+
+\lesson{Generating the losses}
+The comparator is a benchmark for the analysis.
+It stays fixed during one call of the algorithm, and the algorithm need not know it.
+To use exponential weights for optimization, we need a procedure that tests the current prediction and generates a loss when the test fails.
+We call this procedure an \emph{oracle}, following the terminology of Arora, Hazan and Kale~\cite[Section~3.3]{AroraHK12}.
+For flow, the oracle will test whether small changes to the predicted amounts suffice to restore balance.
+A set of vertices receiving too little flow will give us a loss that measures the shortage.
+
+Suppose that on each round the oracle either accepts the prediction or supplies a loss with
+\[
+	\ell_t(\vect f)=0,\qquad \ell_t(\vect x_t)>2\eta,\qquad M_t\le\eta .
+\]
+Each rejection consumes more than $\eta^2$ of the initial relative entropy.
+Thus the number of rejections is at most
+\begin{equation}\label{eq:mistake}
+	\KL(R\Vert Q_1)/\eta^2 .
+\end{equation}
+The oracle will certify the \emph{current} prediction at termination.
+We will never have to average proposals from previous rounds in this algorithm.

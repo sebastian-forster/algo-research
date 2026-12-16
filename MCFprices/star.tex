@@ -1,23 +1,9 @@
 \begin{figure}[htb]
 	\centering
-	\begin{tikzpicture}[drawing]
-		\foreach \x/\name in {0/s,3.4/v,6.8/w,10.2/t}{
-			\node[site] (\name) at (\x,0) {$\name$};
-		}
-		\node[site] (o) at (5.1,2.7) {$o$};
-		\foreach \name/\incap/\outcap in {s/1/2,v/2/1,w/1/1,t/1/1}{
-			\draw[fix] (o) to[bend right=13] node[midway,sloped,above,fill=white,inner sep=1pt] {$\incap$} (\name);
-			\draw[fix] (\name) to[bend right=13] node[midway,sloped,below,fill=white,inner sep=1pt] {$\outcap$} (o);
-		}
-		\node[below=1.5mm of w] {$b_w=0$};
-		\node[below=1.5mm of s] {$b_s=-1/2$};
-		\node[below=1.5mm of v] {$b_v=+1/2$};
-		\node[below=1.5mm of t] {$b_t=0$};
-	\end{tikzpicture}
+	\includegraphics[page=18,alt={Auxiliary arcs through o restore balance at half capacity. A half unit travels from s through o to v.}]{diagrams.pdf}
 	\caption{The added star for \figref{first}, with the original arcs omitted.
 		Labels are capacities.
 		At half capacity, $s$ sends an extra half unit to~$o$, which passes it on to~$v$.
 		Each new arc has room in both directions.}
 	\label{fig:star}
 \end{figure}
-
