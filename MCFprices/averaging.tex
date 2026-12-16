@@ -1,0 +1,154 @@
+\subsection{Saving prices when a test may be wrong}\label{sec:average}
+
+An unused capacity in the testing tree is harmless during a move.
+The same capacity at a stop contributes an error term in~\eqref{eq:stop}.
+We now decide how long to tolerate this error.
+First we count the changes we need to follow.
+Then we decide which changes can wait.
+
+\subsubsection{A budget for changes of weight}
+
+Start every estimate $\widehat w_e$ at one.
+Each time we refresh the drop of~$e$, read the true multiplier~$w_e$.
+If it lies outside $(\widehat w_e/2,2\widehat w_e)$, reset the estimate to the nearest power of two in logarithmic scale.
+This includes the endpoints as reasons to reset.
+Between refreshes the drop changes by at most~$\delta$ from its stored value at every test.
+The logarithmic derivative bound from Lemma~\ref{lem:move} ensures $w_e/4\le\widehat w_e\le4w_e$.
+If $\widehat w_e>1$, the last measurement exceeded one and hence $1/2<p_e<1$.
+
+At each reset add the old estimate plus the new estimate to a counter~$v_e$, initially zero.
+These counters never decrease.
+Their total obeys
+\begin{equation}\label{eq:mass}
+	V_*:=\sum_e v_e\le100\kappa\mass .
+\end{equation}
+Indeed, two measurements that set the estimate differ by a factor at least $\sqrt2$, counting the initial value one.
+The sum of their rounded values is at most ten times their absolute difference.
+Integrating $|w'|\le\kappa w$ bounds this difference.
+Along a move $w$ stays within a factor two of its starting value and hence below $8\mu_e$.
+The intervals between resets of one arc are disjoint, so~\eqref{eq:travel} proves~\eqref{eq:mass}.
+
+\subsubsection{One clock for updates and stops}
+
+Think first of a tree rebuilt once every $\sqrt D$ events.
+Between rebuilds we can put the increases into a small auxiliary graph.
+What if a single very large increase is followed immediately by a decrease?
+Its contribution to a test can remain too large for all the intervening stops.
+We therefore keep arcs that have accumulated large changes out of the slowly rebuilt tree.
+There cannot be many of them by~\eqref{eq:mass}.
+We handle them in a smaller graph that we rebuild more often.
+
+Choose an integer base $b\ge2$ and a number of layers~$r\ge1$.
+Let $k_j=b^j$ and $K=b^r\ge D$.
+Start at tick zero with a base tree representing multiplier one on every arc.
+Advance the clock once per reset of an estimate and once per saved price vector.
+Layer~$j$ is rebuilt every $K/k_j$ ticks, for $1\le j\le r$.
+At each rebuild discard the layer and all later layers, then construct the discarded layers in increasing order.
+
+Suppose the earlier layers currently give an arc multiplier~$\mu$.
+Layer~$j$ adds $(\widehat w_e-\mu)_+$ if
+\begin{equation}\label{eq:eligible}
+	v_e\le k_j/t \quad\text{or}\quad j=r.
+\end{equation}
+It retains this addition throughout its lifetime.
+The last layer is current at each test, so the resulting $\mu_e$ is at least $\widehat w_e$.
+The base always contributes one.
+A save uses the prices and layers just before its tick.
+Several resets at one set of prices may be processed together, rebuilding from the earliest layer due.
+
+\input{fig-clock}
+
+\begin{algorithm2e}[htb]
+	\caption{Deterministic refinement at a fixed cost multiplier}\label{alg:average}
+	Start with $\vect P=\vect P_0$, the base tree on $\vect a$, empty higher layers and zero counters\;
+	\While{fewer than $K$ prices have been saved}{
+		\eIf{a subtree~$S$ of capacity~$C$ has $|\bar r(S)|>\nu t C$}{
+			Add $-\sgn(\bar r(S))\nu t/(256LC)$ to the prices in~$S$\;
+			Refresh due drops and advance one tick for each multiplier reset\;
+		}{
+			Save~$\vect P$ and advance one tick\;
+		}
+		Rebuild the layers due, using~\eqref{eq:eligible}\;
+	}
+	\Return the arithmetic mean of the saved price vectors\;
+\end{algorithm2e}
+
+Use a quality bound~$Q$ valid for every version and take
+\begin{equation}\label{eq:nu}
+	\nu=\frac{\zeta}{1000(r+1)Q},\qquad b\ge10^6\kappa Q .
+\end{equation}
+We will show how to choose these parameters together.
+Lemma~\ref{lem:move} bounds the number of moves even if the same prices are saved many times.
+Thus \algref{average} terminates.
+Saving and averaging will require no scans of all vertices during the loop.
+
+\subsubsection{Two bounds on the same error}
+
+For a fixed layer $j<r$, $j\ge1$, consider one lifetime~$I$.
+If it installs a positive addition on arc~$e$, let $z_{eI}=\widehat w_e$ at installation and put
+\[
+	E_{eI}=\max_{\ell\text{ saved in }I}
+		(z_{eI}-\widehat w_e^{(\ell)})_+ .
+\]
+Use zero for a missing installation or an empty maximum.
+At a save the last positive addition determined the current multiplier of the arc, unless the multiplier is one.
+Thus the excess $E_e$ in~\eqref{eq:stop} is covered by the corresponding $E_{eI}$.
+Layer~$r$ itself creates no excess.
+
+\begin{lemma}\label{lem:exposure}
+	For each such layer,
+	\[
+		\sum_{e,I}E_{eI}\le V_*,\qquad
+		\sum_I E_{eI}\le 2k_j/t\quad\text{for each arc }e .
+	\]
+\end{lemma}
+\begin{proof}
+	After installation, each decrease is covered by a reset charge during this lifetime.
+	This proves the total bound.
+	For the second bound count the same charges only up to the lifetime when $v_e$ first exceeds $k_j/t$.
+	That lifetime costs at most $z_{eI}\le k_j/t$ since every estimate greater than one was charged to~$v_e$ when set.
+	No later lifetime of this layer can install a positive addition on this arc.
+\end{proof}
+
+\paragraph{The role of the individual bound}
+Even if the total excess is small, it might all fall on the one arc whose target drop is very far away.
+Use $|u|\le1/2+H(u)$ and
+$\sum_e H(u_e)\le2G$, which follows from $|u_e|\le |q_e|$ and $H(q)\le2q^2/(1-q)$ for $q<1$.
+At installation $|p_e|\le1$, and the multiplier stays at least $z_{eI}$ until the layer expires.
+Thus at every save in~$I$,
+\[
+	E_{eI}|p_e-u_e|
+	\le E_{eI}(3/2+H(u_e))
+		+z_{eI}\sum_{\text{moves in }I}|\Delta p_e|,
+\]
+with zero movement term if there was no installation.
+There are at most $K/k_j$ saves in~$I$.
+Sum over all arcs, lifetimes and saves, divide by~$K$ and multiply by~$t$.
+The bound for this layer is
+\[
+	\frac{t}{k_j}\left(\frac32 V_*+\mass\right)+4G .
+\]
+The term $4G$ uses the per-arc bound in Lemma~\ref{lem:exposure}.
+The movement term uses~\eqref{eq:travel}.
+Summing over layers and using $\sum_{j\ge1}1/k_j\le2/b$ gives
+\begin{equation}\label{eq:excess}
+	\frac tK\sum_{\ell,e} E_e^{(\ell)}|p_e^{(\ell)}-u_e|
+	\le 4rG+\frac{604\kappa G}{b\nu}.
+\end{equation}
+
+\begin{theorem}\label{thm:average}
+	With~\eqref{eq:nu}, the price vector returned by \algref{average} has error at most $G/4$.
+\end{theorem}
+\begin{proof}
+	Average Lemma~\ref{lem:distance} and the stopping inequality~\eqref{eq:stop} over the saves.
+	The terms with coefficient $8\nu Q$ are absorbed by the distance term since $8\nu Q\le\zeta$.
+	By~\eqref{eq:excess},
+	\[
+		\frac{1-\sigma}{K}\sum_{\ell=1}^K J(\vect P^{(\ell)})
+		\le \left(\sigma+9\zeta+8r\nu Q+\frac{1208\kappa Q}{b}\right)G
+		< G/8 .
+	\]
+	Each $s_e$ is affine in the prices and $\psi$ is convex on the positive reals.
+	Thus the average price vector is in the domain and its error is at most the average error.
+\end{proof}
+

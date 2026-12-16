@@ -1,0 +1,292 @@
+% tcs-template.sty — research papers in theoretical computer science
+% Load after \documentclass[a4paper,11pt]{article}.
+% See main.tex for a starter and example.tex for a complete example.
+\NeedsTeXFormat{LaTeX2e}[2021-06-01]
+\ProvidesPackage{tcs-template}[2026/12/14 v0.8 TCS research papers]
+
+% Options ------------------------------------------------------------------
+% The default draft mode shows line numbers and margin notes.
+% Use final to hide both.
+% Use workingpaper for a subtitle and authorshipnote for a shared footnote.
+% Use hidelinks for black links on screen and in print.
+\newif\iftcs@review
+\newif\iftcs@hidelinks
+\newif\iftcs@authorshipnote
+\DeclareOption{draft}{\tcs@reviewtrue}
+\DeclareOption{final}{\tcs@reviewfalse}
+\DeclareOption{hidelinks}{\tcs@hidelinkstrue}
+\DeclareOption{authorshipnote}{\tcs@authorshipnotetrue}
+% Keep the subtitle out of the PDF title.
+\DeclareOption{workingpaper}{%
+	\AddToHook{cmd/maketitle/before}{%
+		\g@addto@macro\@title{\par\bigskip{\large\itshape Working Paper\par}}}}
+\ExecuteOptions{draft}
+\ProcessOptions*\relax
+
+% Engines and fonts --------------------------------------------------------
+% LuaLaTeX and XeLaTeX read UTF-8 natively.
+% Font filenames let TeX Live find IBM Plex without system font installation.
+\RequirePackage{iftex}
+\ifPDFTeX
+	\RequirePackage[T1]{fontenc}
+	\RequirePackage{amssymb}
+\fi
+\RequirePackage{mathtools,amsthm,thmtools}
+\ifPDFTeX
+	% Keep Plex for text and operators under pdfLaTeX.
+	% The STIX Two math italics in NewTX are scaled to match Plex's x-height.
+	% Use the same alphabet in bold italic for matrices and vectors.
+	\RequirePackage{plex-serif,plex-sans,plex-mono}
+	\RequirePackage[rmdefault=ntxstx2mi]{isomath}
+	\RequirePackage[stix2,scaled=1.05]{newtxmath}
+\else
+	\RequireTUTeX
+	\RequirePackage{fontspec}
+	% Keep mathtools' brackets and unicode-math's colon relations.
+	\RequirePackage[warnings-off={mathtools-overbracket,mathtools-colon}]{unicode-math}
+	% Define both versions before the text families, so that math alphabets
+	% in bold headings also use Plex. Plex Math has one weight.
+	\setmathfont{IBMPlexMath-Regular.otf}
+	\setmathfont{IBMPlexMath-Regular.otf}[version=bold,FakeBold=2]
+	\setmainfont{IBMPlexSerif}[
+		Extension=.otf, UprightFont=*-Regular, ItalicFont=*-Italic,
+		BoldFont=*-Bold, BoldItalicFont=*-BoldItalic]
+	\setsansfont{IBMPlexSans}[
+		Extension=.otf, UprightFont=*-Regular, ItalicFont=*-Italic,
+		BoldFont=*-Bold, BoldItalicFont=*-BoldItalic]
+	\setmonofont{IBMPlexMono}[
+		Extension=.otf, UprightFont=*-Regular, ItalicFont=*-Italic,
+		BoldFont=*-Bold, BoldItalicFont=*-BoldItalic]
+	\setboldmathrm{IBMPlexSerif}[
+		Extension=.otf, UprightFont=*-Bold, ItalicFont=*-BoldItalic,
+		BoldFont=*-Bold, BoldItalicFont=*-BoldItalic]
+\fi
+
+% Warn if the manuscript preamble replaces a default text family.
+% Leave intentional changes in place so the author can inspect the result.
+\edef\tcs@plexdefaults{\rmdefault,\sfdefault,\ttdefault}
+\AddToHook{begindocument/end}{%
+	\edef\tcs@textdefaults{\rmdefault,\sfdefault,\ttdefault}%
+	\ifx\tcs@plexdefaults\tcs@textdefaults\else
+		\PackageWarningNoLine{tcs-template}{IBM Plex text defaults changed%
+			\MessageBreak Check font settings after loading tcs-template}%
+	\fi}
+
+% Page layout and draft annotations ----------------------------------------
+\RequirePackage[DIV=11]{typearea}
+\RequirePackage{microtype}
+\RequirePackage[font=small]{caption}
+% Use \toprule, \midrule and \bottomrule in tables.
+\RequirePackage{booktabs}
+\RequirePackage{xcolor}
+\RequirePackage{lineno}
+\setlength{\marginparwidth}{2cm}
+\iftcs@review
+	\linenumbers
+\else
+	\PassOptionsToPackage{disable}{todonotes}
+\fi
+\RequirePackage[textwidth=2cm,textsize=footnotesize]{todonotes}
+% Optional initials distinguish coauthors' notes in a draft.
+\NewDocumentCommand{\reviewnote}{o m}{%
+	\todo[linecolor=green!50!black,backgroundcolor=green!25,bordercolor=green!50!black]%
+		{\scriptsize\IfValueT{#1}{\textbf{#1}\enspace}#2}}
+
+% Pseudocode ---------------------------------------------------------------
+% Use the algorithm2e environment for numbered procedures.
+\RequirePackage[algo2e,ruled,vlined,linesnumbered]{algorithm2e}
+\DontPrintSemicolon
+\SetKwProg{Procedure}{Procedure}{}{}
+% Plex has no small caps. Keep mixed-case procedure names in Plex Sans.
+\SetProcNameSty{textsf}
+\SetFuncSty{textsf}
+\SetKw{KwAnd}{and}
+\SetKw{KwDo}{do}
+\newcommand{\tcsCommentFont}[1]{\textit{#1}}
+\SetCommentSty{tcsCommentFont}
+\hyphenation{pseudo-code}
+
+% Quotations and references ------------------------------------------------
+% Use \enquote{...} for quotations.
+% Let TeX break lines across fields within each entry, including long links.
+\RequirePackage{csquotes}
+\RequirePackage[
+	backend=biber,style=alphabetic,block=none,
+	maxalphanames=4,minalphanames=4,maxnames=20,minnames=20,
+	backref=true,doi=true,url=true
+]{biblatex}
+\RequirePackage{xurl}
+% Justify entries and allow extra interword stretch only on difficult lines.
+\AtBeginBibliography{\setlength{\emergencystretch}{1em}}
+% Keep the spacing around punctuation in links fixed, even on loose lines.
+\biburlbigskip=0mu\relax
+% Prefer a break between words to a break inside a numeric identifier.
+\setcounter{biburlnumpenalty}{900}
+
+% PDF metadata and links ---------------------------------------------------
+% hyperref reads \title and \author and strips \thanks and line breaks.
+% Keep the name from each \paperauthor and discard the contact details.
+\RequirePackage[pdfusetitle]{hyperref}
+\pdfstringdefDisableCommands{\let\paperauthor\@firstoftwo}
+
+% Line numbers can interrupt the clipping path of a wrapped link.
+% Use ordinary color in drafts and print-black links in the final PDF.
+\iftcs@hidelinks
+	\hypersetup{hidelinks}
+\else
+	\iftcs@review
+		\hypersetup{colorlinks}
+	\else
+		\RequirePackage[ocgcolorlinks]{ocgx2}
+	\fi
+\fi
+\colorlet{DarkRed}{red!50!black}
+\colorlet{DarkGreen}{green!50!black}
+\colorlet{DarkBlue}{blue!50!black}
+\hypersetup{
+	linkcolor=DarkRed,citecolor=DarkGreen,urlcolor=DarkBlue,
+	bookmarksnumbered=true,linktocpage=true,pdflang=en-US
+}
+
+% Citation labels ----------------------------------------------------------
+% \citem[Text]{key} links a literal label in brackets to its entry.
+\DeclareCiteCommand{\citem}[\mkbibbrackets]
+	{}
+	{\iffieldundef{postnote}
+		{\usebibmacro{cite}}
+		{\printtext[bibhyperref]{\printfield[default]{postnote}}}}
+	{\multicitedelim}
+	{}
+% lockstep, https://tex.stackexchange.com/a/130031 (CC BY-SA 3.0).
+\renewcommand*{\labelalphaothers}{\textsuperscript{+}}
+\renewcommand*{\multicitedelim}{\addcomma\space}
+\AtEveryCitekey{\clearfield{note}}
+
+% Byline and shared authorship footnote ------------------------------------
+% Use the shared note only if it describes each author's role.
+% Customize it in the preamble with \renewcommand{\authorshipnotetext}{...}.
+\newcount\tcs@authorcount
+\newcommand{\authorshipnotetext}{%
+	\ifnum\tcs@authorcount=\@ne
+		My name identifies the human who initiated and directed this project. I%
+	\else
+		Our names identify the humans who initiated and directed this project. We%
+	\fi
+	\space do not claim authorship in the traditional sense for the
+	AI-generated mathematical development and manuscript.%
+	\ifcsname r@sec:ai-declaration\endcsname
+		\space See the \mbox{\hyperref[sec:ai-declaration]{AI Declaration}} for the
+		respective human and AI contributions.%
+	\fi}
+
+% Article normally gives a title mark zero width. Restore the ordinary
+% mark inside a name so that a personal \thanks can sit beside a shared one.
+\let\tcs@makefnmark\@makefnmark
+\newsavebox{\tcs@authormark}
+\newcommand{\tcs@authorname}[1]{%
+	\global\advance\tcs@authorcount\@ne
+	\iftcs@authorshipnote
+		\let\@makefnmark\tcs@makefnmark
+		\ifnum\tcs@authorcount=\@ne
+			% Reserve this mark before any personal notes. Article typesets
+			% the footnote text after all the authors have been counted.
+			\global\setbox\tcs@authormark=\hbox{%
+				\thanks{\protect\authorshipnotetext}}%
+		\fi
+		#1\nobreak\copy\tcs@authormark
+	\else
+		#1%
+	\fi}
+
+% Inside \author, separate these blocks with the standard \and.
+% Each block wraps independently. Use \\ between lines of contact details.
+% Leave space for article's tabular padding and inter-author gap.
+\NewDocumentCommand{\paperauthor}{m m}{%
+	\parbox[t]{\dimexpr.46\linewidth-2\tabcolsep\relax}{%
+		\centering
+		\tcs@authorname{#1}\par
+		\smallskip
+		\small #2\par}}
+\NewDocumentCommand{\authoremail}{m}{%
+	{\footnotesize\href{mailto:#1}{\nolinkurl{#1}}}}
+
+% Paragraph headings -------------------------------------------------------
+% Write \paragraph{Heading} without a final period. Keep article's spacing
+% and add punctuation only to the printed heading, using amsthm's helper.
+\newcommand{\tcs@paragraphheading}[1]{%
+	% Let amsthm recognize punctuation after capitals too, as in "Why AI?".
+	\@tfor\tcs@letter:=ABCDEFGHIJKLMNOPQRSTUVWXYZ\do{%
+		\sfcode\expandafter`\tcs@letter=\@m}%
+	#1\unskip\@addpunct{.}}
+\renewcommand{\paragraph}{%
+	\@startsection{paragraph}{4}{\z@}%
+		{3.25ex \@plus 1ex \@minus .2ex}{-1em}%
+		{\normalfont\normalsize\bfseries\tcs@paragraphheading}}
+
+% Optional end matter ------------------------------------------------------
+% An unnumbered section with a stable target for the title footnote.
+\NewDocumentEnvironment{aideclaration}{}{%
+	\section*{AI Declaration}\label{sec:ai-declaration}%
+	\addcontentsline{toc}{section}{AI Declaration}%
+}{\par}
+
+% Optional end matter, independent of the AI Declaration.
+\NewDocumentEnvironment{acknowledgments}{}{%
+	\section*{Acknowledgments}%
+	\addcontentsline{toc}{section}{Acknowledgments}%
+}{\par}
+
+% Flush pending floats before changing the section counters.
+\AddToHook{cmd/appendix/before}{\clearpage}
+% Print one unnumbered heading above the lettered sections.
+% The standard article counter reset still gives A, B, ... for \section.
+\AddToHook{cmd/appendix/after}{%
+	\section*{\appendixname}%
+	\addcontentsline{toc}{section}{\appendixname}}
+
+% Theorems and proofs ------------------------------------------------------
+% Match the weight of surrounding text. Adapted from andybuckley
+% (https://tex.stackexchange.com/a/124311) and the hook in egreg's
+% https://tex.stackexchange.com/a/41388. Reset the weight in theorem
+% notes as in Jonathan's https://tex.stackexchange.com/a/653419.
+\AddToHook{bfseries}{\ifmmode\else\boldmath\fi}
+\AddToHook{mdseries}{\ifmmode\else\unboldmath\fi}
+\AddToHook{normalfont}{\ifmmode\else\unboldmath\fi}
+\declaretheoremstyle[
+	spaceabove=\topsep,spacebelow=\topsep,postheadspace=5pt plus 1pt minus 1pt,
+	bodyfont=\itshape,headfont=\bfseries,notefont=\normalfont
+]{tcsplain}
+\declaretheorem[style=tcsplain,numberwithin=section]{theorem}
+% Include the section in each PDF target before the other environments
+% inherit the counter, keeping links to 1.1, 2.1 and A.1 distinct.
+\renewcommand*{\theHtheorem}{\theHsection.\arabic{theorem}}
+\declaretheorem[style=tcsplain,numberlike=theorem]%
+	{lemma,proposition,corollary,definition,claim,observation}
+\declaretheorem[style=remark,numberlike=theorem]{remark}
+
+% Matrices and vectors -----------------------------------------------------
+% Bold italic symbols denote whole matrices and vectors.
+% Write scalar entries in ordinary math italic, as in A_{ij} and x_i.
+% Adapted from LaRiFaRi, https://tex.stackexchange.com/a/217623 (CC BY-SA 3.0).
+\newcommand*{\matr}[1]{\mathbfit{#1}}
+\newcommand*{\vect}[1]{\mathbfit{#1}}
+\newcommand*{\zerovec}{\mathbf{0}}
+\newcommand*{\onesvec}{\mathbf{1}}
+
+% Transpose, complex conjugate and conjugate transpose.
+\newcommand*{\tran}{^{\mkern-1.5mu\mathsf{T}}}
+\newcommand*{\conj}[1]{\overline{#1}}
+\newcommand*{\hermconj}{^{\mathsf{H}}}
+
+% Polynomial and polylogarithmic bounds ------------------------------------
+\DeclareMathOperator{\poly}{poly}
+\DeclareMathOperator{\polylog}{polylog}
+
+% Displayed equations ------------------------------------------------------
+% Permit page breaks between rows of a long derivation when necessary.
+\allowdisplaybreaks[1]
+
+% Licenses for the credited TeX Stack Exchange snippets above:
+% https://creativecommons.org/licenses/by-sa/3.0/
+% https://creativecommons.org/licenses/by-sa/4.0/
+\endinput

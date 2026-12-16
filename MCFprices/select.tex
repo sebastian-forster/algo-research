@@ -1,0 +1,24 @@
+\begin{algorithm2e}[htb]
+	\caption{Selecting a parallel cut tree}\label{alg:select}
+	In parallel construct $\lceil\log^2 m_0\rceil$ independent candidates with padding\;
+	Replace failed outputs by stars and normalize capacities by the original path sums\;
+	\ForEach{ordered pair $U,V$ and edge $i$ of $V$ in parallel}{
+		Mark in $U$ the root paths from the terminals of $S_i$\;
+		Use the two possible labels at marked nodes to compute $c_U^*(S_i)$\;
+	}
+	Return the first $U$ passing~\eqref{eq:compare} for all $i$ against a strict majority of $V$, or abort\;
+\end{algorithm2e}
+
+\begin{algorithm2e}[htb]
+	\caption{From parallel scales to an exact answer}\label{alg:pram}
+	\Repeat{the certificate succeeds}{
+		Perturb the costs on the augmented graph and initialize at the midpoint\;
+		\For{$T=H^{-1},2H^{-1},\ldots,H^6$}{
+			Run \algref{wide} with \algref{select}, doubling the previous average prices after the first scale\;
+		}
+		Fix amounts near bounds and solve the remaining forest by subtree sums\;
+		Check integrality, feasibility and the strict gap in \secref{isolate}\;
+		Restart on a failed check, invalid operation or exhausted budget\;
+	}
+	Undo the augmentation or report infeasibility\;
+\end{algorithm2e}

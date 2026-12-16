@@ -1,0 +1,745 @@
+% Private arcs, public balances and integral output
+\section{Two-party communication}\label{sec:two}
+
+Alice and Bob know the same vertices and the required net inflow at each vertex.
+Each knows only the arcs they own, including their endpoints, capacities and costs.
+Their task is to find an optimal flow together.
+It would suffice to agree on a division of the net inflows.
+For example, to deliver seven units at a vertex, Alice could deliver ten while Bob takes three away.
+If each owner can realize the agreed balances, their two flows fit together.
+The difficulty is to find a division that both can realize at low total cost.
+
+We first prove Theorem~\ref{thm:two} and then turn to the lower bounds of Theorem~\ref{thm:lower}.
+
+For maximum flow, first exchange total capacities in $O(\log n)$ bits, then set costs and demands to zero and give Alice a return path $t\to w\to s$ through a fresh public vertex.
+Both arcs have capacity equal to the sum of all capacities, and their costs are $-1$ and zero.
+The amount on this path is the flow value.
+On sparse inputs the parties can also exchange their entire lists in $O((m+1)\log n)$ bits, where $m$ counts the original arcs.
+They can choose the cheaper bound after exchanging counts.
+
+We will use the smoothed arc response from \secref{wide}.
+The main change is how the parties choose the lengths and how they learn enough about the resulting widths to agree on a division.
+
+\subsection{Private lengths and public prices}\label{sec:two-length}
+
+Apply the preprocessing and midpoint star of \secref{scaling}, stopping before splitting the arcs.
+The owners exchange their midpoint net inflows, counts, maxima and scalar cost totals.
+This takes $O(n\log n)$ bits and lets both construct the star.
+Alice owns its arcs.
+Use $n$ for the original vertex count, so that the augmented graph has $n+1$ vertices.
+All quantities below refer to this graph, with feasible midpoint $\vect m=\vect u/2$ and optimum~$\OPT$.
+
+Set $\mathcal C=1+2\sum_e u_e|c_e|$.
+Choose the smallest power $N=2^L$ bounding $2^{40}$, $n^2$, the arc count, all individual data magnitudes and $512n\mathcal C$.
+Thus $L=O(\log n)$.
+Set $p=4L$ and $\eta=1/(1000p)$.
+At multiplier~$T$ and public prices~$\vect y$, use
+\[
+	x_e=\vect a_e\tran\vect y-Tc_e,\qquad
+	R_e=(x_e^p+t_e^p)^{1/p},\qquad
+	S_e=m_e x_e+\mu_e R_e,\qquad \mu_e=m_e-N^{-2}.
+\]
+The tentative amount $f_e=\partial_{x_e} S_e$ and width $w_e=\partial_{t_e} S_e$ follow the same rule as in \secref{wide},
+\[
+	f_e=m_e+\mu_e(x_e/R_e)^{p-1},\qquad
+	w_e=\mu_e(t_e/R_e)^{p-1}.
+\]
+We write $g_e=t_e w_e$ for the mass.
+
+Each owner~$i$ chooses the lengths of its arcs jointly.
+For private matrix calculations delete one row of its incidence matrix per connected component, ignoring orientations.
+Call the resulting columns $\bar{\vect a}_e$.
+They span a space of dimension at most~$n$.
+The owner maintains a positive definite matrix~$\matr P_i$ on these coordinates.
+Suppressing~$i$, put
+\[
+	t_e^2=\bar{\vect a}_e\tran\matr P\bar{\vect a}_e,\qquad
+	\matr D=\sum_e (w_e/t_e)\bar{\vect a}_e\bar{\vect a}_e\tran.
+\]
+Before communicating, the owner adjusts $\matr P$ privately until
+\begin{equation}\label{eq:two-balance}
+	\tfrac12\matr P^{-1}\preceq\matr D\preceq 2\matr P^{-1}.
+\end{equation}
+We call the joint state at this point a \emph{checkpoint}.
+An empty matrix requires no adjustment and has determinant one.
+
+The private matrix serves three purposes.
+It sets the smoothing length on each arc.
+It controls the cost of a price move by bounding its effect on the most sensitive arc.
+Finally it gives the owner an approximate inverse of the weighted Laplacian~$\matr D$, which limits the information needed to describe a correction.
+The parties never transmit the matrix or multiply a public imbalance by a private inverse to select the next direction.
+A public flow computation will select the direction.
+
+Here are the two estimates that make this possible.
+First, a trace counts the total mass.
+Second, the change in profit on any one arc is controlled by a quadratic form in the changes on all arcs of its owner.
+With $\matr D^{\mathrm{full}}$ defined by the same sum using full columns, we have
+\begin{equation}\label{eq:two-mass}
+	\sum_e g_e=\tr(\matr P\matr D)\le 2n,
+	\qquad
+	\vect a_e\vect a_e\tran\preceq 2t_e^2\matr D^{\mathrm{full}} .
+\end{equation}
+Indeed, Cauchy--Schwarz in the reduced coordinates gives
+$\bar{\vect a}_e\bar{\vect a}_e\tran\preceq t_e^2\matr P^{-1}$.
+Subtracting a constant on each private component grounds any vector of prices without changing any arc difference there.
+
+For context, freeze the widths of a nonempty owner.
+The masses $g_e$ at a checkpoint approximate the $\ell_1$ Lewis weights of the rows $\vect r_e\tran=w_e\bar{\vect a}_e\tran$ within a factor two.
+Indeed, for $\matr D(\vect q)=\sum_e\vect r_e\vect r_e\tran/q_e$, the Lewis weights solve $\vect r_e\tran\matr D(\vect q)^{-1}\vect r_e=q_e^2$~\cite[Definition~2.2 of the full version]{CohenP15}.
+We have $\matr D(\vect g)=\matr D$, so~\eqref{eq:two-balance} gives these equations for $\vect g$ within a factor two.
+If the largest ratio in either direction between $\vect g$ and $\vect q$ is $\gamma$, the matrices and their inverses agree within a factor~$\gamma$.
+Thus $\gamma^2\le2\gamma$, as in the stability argument of~\cite[Appendix~A of the full version]{CohenP15}.
+Here the widths themselves change when the matrix changes.
+
+\paragraph{The two possible outcomes}
+At a checkpoint either we accept a public division $\vect d_1+\vect d_2=\vect d$ with private flows $\matr A_i\vect z_i=\vect d_i$ satisfying
+\begin{equation}\label{eq:two-repair}
+	|z_e-f_e|\le w_e/8 ,
+\end{equation}
+or we agree on a direction $\vect h$ with
+\begin{equation}\label{eq:two-move}
+	\vect h\tran(\matr A\vect f-\vect d)>0.055,
+	\qquad
+	\sum_e w_e|\vect a_e\tran\vect h|\le1.35.
+\end{equation}
+Here a subscript on the incidence matrix denotes restriction to the owner's arcs, retaining all vertices.
+We first explain how to choose between these outcomes and then bound the total cost of the choices.
+
+\subsection{Testing a proposed division}\label{sec:two-trial}
+
+All routing tests use rational numbers.
+At a checkpoint each owner computes dyadics satisfying, with $\epsilon=N^{-10}$,
+\begin{equation}\label{eq:two-dyad}
+	|\widehat f_e-f_e|\le\epsilon w_e,\qquad
+	|\widehat w_e/w_e-1|\le\epsilon,\qquad
+	|\widehat b_e t_e-1|\le\epsilon .
+\end{equation}
+The number $\widehat b_e$ estimates the reciprocal length.
+For a set of vertices~$S$ write $\vect b(S)$ for the sum of the entries of a vertex vector~$\vect b$ on~$S$.
+Owner~$i$ knows its private width $W_i(S)=\sum_{e\in\delta_i(S)}\widehat w_e$, where $\delta_i(S)$ contains its arcs crossing in either direction.
+
+The parties maintain two kinds of public information about owner~$i$.
+\begin{itemize}
+	\item A balance estimate $\vect s_i$ satisfying
+	\begin{equation}\label{eq:two-image}
+		|(\matr A_i\widehat{\vect f}_i-\vect s_i)(S)|\le W_i(S)/256
+		\qquad\text{for all }S.
+	\end{equation}
+	\item A graph predicting the private widths, with cut capacities $Q_i(S)$.
+	We require only that $Q_i(S)=0$ implies $W_i(S)=0$.
+\end{itemize}
+Summing the two predictions gives $Q=Q_1+Q_2$.
+Put $\vect r=\vect s_1+\vect s_2-\vect d$.
+The first estimate implies that $\vect r$ sums to zero.
+Both parties run the same deterministic routing algorithm on the public graphs, asking to route $-\vect r$ with one sixteenth of their capacities.
+An undirected edge may carry a signed amount up to the stated capacity.
+Replacing each edge by two opposite arcs and adding a source and sink gives the usual maximum-flow test.
+By the cut criterion it succeeds exactly when $|\vect r(S)|\le Q(S)/16$ for every~$S$.
+
+\paragraph{A public bottleneck}
+On failure both parties know a cut with $\vect r(S)>Q(S)/16$, complementing it if necessary.
+Here $Q(S)>0$, since a zero cut would have no actual crossing arcs, implying $\vect s_i(S)=0$ by~\eqref{eq:two-image} and $\vect d(S)=0$ by midpoint feasibility.
+Each owner tests just $W_i(S)\le 4Q_i(S)/3$.
+If both tests pass, use $\vect h=\ind_S/Q(S)$.
+Then the total true width in~\eqref{eq:two-move} is at most $4/(3(1-\epsilon))<1.35$.
+By~\eqref{eq:two-image} and~\eqref{eq:two-dyad}, the true directional derivative exceeds
+$1/16-0.005\cdot1.35>0.055$.
+Thus even an overestimate of the width is harmless on this cut.
+
+\paragraph{A public routing}
+On success let $\vect\Delta_i$ be the net inflows on the predicted edges of owner~$i$.
+The public division $\vect d_i=\vect s_i+\vect\Delta_i$ sums to~$\vect d$, with $|\vect\Delta_i(S)|\le Q_i(S)/16$.
+Each owner privately routes $\vect d_i-\matr A_i\widehat{\vect f}_i$ with signed capacities $\widehat w_e/10$ on its actual arcs.
+If both succeed, adding these corrections to $\widehat{\vect f}$ gives~\eqref{eq:two-repair}.
+Otherwise a failing owner finds a cut satisfying
+\[
+	W_i(S)/10<|(\vect d_i-\matr A_i\widehat{\vect f}_i)(S)|
+	\le Q_i(S)/16+W_i(S)/256.
+\]
+Consequently $Q_i(S)>1.5W_i(S)$.
+
+In either branch a failed check gives the owner a cut with
+\begin{equation}\label{eq:two-error}
+	|W_i(S)-Q_i(S)|>\tfrac15\max\{W_i(S),Q_i(S)\}.
+\end{equation}
+This cut could be known only to that owner.
+Sending all its vertices on each failure would be expensive.
+In \secref{two-predict} we show how to improve the prediction with a shorter message.
+On a failure the prices, matrices and balance estimates stay fixed.
+The owners exchange pass or fail bits in a fixed order and use the first failure.
+
+\begin{algorithm2e}[htb]
+	\caption{Coordinating two owners}\label{alg:two}
+	Initialize $T=1/\mathcal C$, $\vect y=\zerovec$ and each $\matr P_i=N^{-12}\matr I$\;
+	\While{true}{
+		Start fresh public predictions for this multiplier\;
+		\Repeat{a division has been accepted}{
+			Adjust each $\matr P_i$ privately to reach a checkpoint\;
+			Update the public balance estimates $\vect s_i$\;
+			\Repeat{all checks in this trial pass}{
+				Form the two predicted graphs and check support retention\;
+				\If{both support checks pass}{
+					Try to route $-\vect r$ on the predicted graphs\;
+					\eIf{the routing fails}{
+						Check the private widths on the violated public cut\;
+					}{
+						Test the proposed division by routing both private corrections\;
+					}
+				}
+				On a failed check, improve the first failing owner's prediction\;
+			}
+			\eIf{the public routing failed}{
+				Set $\vect y\gets\vect y-\eta\vect h/4$ on the validated direction\;
+			}{
+				Accept the division and keep the two private flows\;
+			}
+		}
+		\If{$T\ge64n$}{\Break}
+		Double both $T$ and $\vect y$ and keep the matrices\;
+	}
+	Round the last two flows jointly and inspect the star\;
+\end{algorithm2e}
+
+\subsection{The cost of changing prices and lengths}\label{sec:two-cost}
+
+The communication analysis will charge each message either to a change in a public prediction or to motion of the quantities being predicted.
+We first bound that motion.
+With natural logarithms put
+\[
+	\Phi=\sum_e S_e-\vect d\tran\vect y+T\OPT
+	-\tfrac12\sum_{i=1}^2\log\det\matr P_i,\qquad
+	V=\int\sum_e\left(|\mathrm d g_e|+g_e|\mathrm d\log t_e|+t_e|\mathrm d f_e|\right).
+\]
+Integrate along the price and matrix moves at fixed~$T$, including rounding of matrices.
+Sum the integrals over all multipliers, excluding jumps between them.
+Neither $\Phi$ nor $V$ is computed.
+
+\begin{lemma}\label{lem:two-cost}
+	The number of price changes, private matrix moves and checkpoints in \algref{two} is $O(nL^2)$, and $V=O(nL^2)$.
+	Each accepted division gives a feasible flow with cost gap at most $16n/T$.
+\end{lemma}
+\begin{proof}
+	All bounds apply to finite prefixes, counting each checkpoint only once even if many predictions fail there.
+	Differentiation gives
+	\[
+		|\mathrm d f|/w,\ |\mathrm d\log w|
+		\ \le\ p\left(|\mathrm d x|/t+|\mathrm d\log t|\right).
+	\]
+	For example $|\partial_t f|/w=(p-1)|x|^{p-1}/R^p\le p/t$.
+
+	\paragraph{Price changes}
+	Let $J=\max_e|\vect a_e\tran\vect h|/t_e$.
+	By~\eqref{eq:two-mass} and~\eqref{eq:two-move},
+	\[
+		J^2\le2\sum_i\vect h\tran\matr D_i^{\mathrm{full}}\vect h
+		\le 2J\sum_e w_e|\vect a_e\tran\vect h|\le2.7J .
+	\]
+	Along $\vect y-s\vect h/4$ for $0\le s\le\eta$, widths change by a factor at most $\exp(2.7p\eta/4)<1.01$.
+	The directional derivative $\vect h\tran(\matr A\vect f-\vect d)$ changes by at most
+	$1.01p\eta\cdot 1.35<0.002$.
+	By~\eqref{eq:two-move} the drop in $\Phi$ is at least $\eta/100$.
+	Integrating the derivative bounds and using $\sum_e w_e|\vect a_e\tran\vect h|\le1.35$ at the start gives $O(p\eta)$ variation.
+
+	\paragraph{Private matrix moves}
+	At fixed prices, each owner repeatedly forms $\widehat{\matr D}$ with coefficients $\widehat w_e\widehat b_e$ in place of $w_e/t_e$.
+	Test $0.6\matr P\preceq\matr P\widehat{\matr D}\matr P\preceq1.8\matr P$ by rational elimination.
+	Acceptance implies~\eqref{eq:two-balance}.
+	On failure take a witnessing vector~$\vect q$ and set $\vect v=\matr P\vect q$.
+	By~\eqref{eq:two-dyad},
+	\[
+		\lambda=\frac{\vect v\tran\matr D\vect v}{\vect v\tran\matr P^{-1}\vect v}
+		<0.61\quad\text{or}\quad\lambda>1.78 .
+	\]
+	The failed side determines $\sigma=\sgn(1-\lambda)$.
+	For $0\le s\le\eta$ use
+	\[
+		\matr P(s)=\matr P+\sigma s\frac{\vect v\vect v\tran}{\vect v\tran\matr P^{-1}\vect v}.
+	\]
+	Then $t_e(s)^2=t_e^2(1+\sigma s\theta_e)$, where
+	$\theta_e=(\bar{\vect a}_e\tran\vect v)^2/(t_e^2\vect v\tran\matr P^{-1}\vect v)\in[0,1]$ and $\sum_e g_e\theta_e=\lambda$.
+	The absolute logarithmic derivative of $t_e(s)$ is at most $\theta_e$, so $w_e/t_e$ changes by a factor at most $1.01$.
+	The determinant changes by the factor $1+\sigma s$.
+	Hence
+	\[
+		\Phi'(s)=\frac{\sigma}{2}
+		\left(\frac{\vect v\tran\matr D(s)\vect v}{\vect v\tran\matr P^{-1}\vect v}
+		-\frac1{1+\sigma s}\right)\le-(1+\lambda)/10 .
+	\]
+	The variation along this move is $O(p\eta\lambda)$.
+
+	In dimension~$k$, round symmetric entries of $\matr P(\eta)$ to the nearest multiple of $\tau=N^{-40}$ and add $k\tau\matr I$.
+	The total increment lies between $k\tau\matr I/2$ and $3k\tau\matr I/2$ in semidefinite order.
+	The determinant term can only help.
+	Each length increases by at most $\sqrt{3k\tau}$, so the possible rise in $\Phi$ is at most $\sum_e u_e\sqrt{3k\tau}<\eta/100$.
+	Along the straight segment of rounding, all lengths increase.
+	The derivative bounds give variation at most $O(p)$ times this same upper bound.
+	Thus every move, including rounding, decreases $\Phi$ by $\Omega(\eta)$ and costs at most $O(p)$ times that decrease in variation.
+
+	\paragraph{Paying for a doubling}
+	Initially $\Phi\le2+12n\log N$ by $R_e\le|x_e|+t_e$.
+	Mix a fraction $4/N$ of the midpoint into an optimum.
+	The resulting feasible $\bar{\vect z}$ has both slacks at least $2/N$ on each arc and costs at most $\OPT+4\mathcal C/N$.
+	Thus $S_e\ge x_e\bar z_e+R_e/N$.
+	Always $T<128n$, so $4T\mathcal C/N\le1$.
+	For each owner, Hadamard's inequality on an integral column basis gives $\det\matr P\le\prod_{e\ \mathrm{in\ the\ basis}}t_e^2$.
+	Since $\log t\le t/(2N)+L$, we obtain
+	\[
+		\Phi\ge-1-2nL+\sum_e R_e/(2N).
+	\]
+	There are at most $2L$ doublings.
+	Assuming inductively that each previous doubling raised $\Phi$ by at most $16n$, these bounds give $\sum_e R_e\le N^4$ and $\sum_e R_e/N^2\le n$ throughout the current scale.
+
+	For an accepted division consider one arc and write $b=t/R$.
+	The smaller slack of~$f$ lies between
+	$N^{-2}+(1-1/p)bw$ and $N^{-2}+bw$ by bounding $(1-b^p)^{1-1/p}$ by its tangent and chord as a function of $b^p$.
+	If $b\ge1/2$, use $|x|\le2t$.
+	If $b<1/2$, use $w\le N^{-2}$ and $|x|\le R$.
+	In either case~\eqref{eq:two-repair} implies $0\le z\le u$ and
+	$u[x]_+-xz\le2(g+R/N^2)$.
+	With $E=\sum_e u_e[x_e]_+-\vect d\tran\vect y+T\OPT$ this gives
+	\[
+		E+T(\vect c\tran\vect z-\OPT)
+		=\sum_e(u_e[x_e]_+-x_e z_e)\le16n
+	\]
+	by~\eqref{eq:two-mass}.
+	Testing an optimum shows $E\ge0$.
+	Doubling $T$ and $\vect y$ doubles every $x_e$ and raises $\Phi$ by at most $E$, since $0\le\partial_x S\le u$.
+	This proves the induction and the cost guarantee.
+	The total decrease available for moves is $O(nL)$.
+	Using $\eta^{-1}=O(L)$ and $p=4L$ proves both counts.
+\end{proof}
+
+At checkpoints we have $N^{-6}\le t_e\le N^4$.
+For the lower bound let $t_*$ be the least length of a nonempty owner.
+By~\eqref{eq:two-balance},
+$\matr P^{-1}\preceq2\matr D\preceq (2N^2/t_*)\matr I$,
+so $t_*^2\ge t_*/(2N^2)$.
+The upper bound follows from the estimate on $\sum R_e$.
+
+\begin{algorithm2e}[htb]
+	\caption{Balancing a private matrix at fixed prices}\label{alg:two-balance}
+	\If{the owner has no arcs}{\Return the empty matrix\;}
+	\While{true}{
+		Compute lengths and the approximations in~\eqref{eq:two-dyad} and form $\widehat{\matr D}$\;
+		Test $0.6\matr P\preceq\matr P\widehat{\matr D}\matr P\preceq1.8\matr P$ by symmetric elimination\;
+		\If{both inequalities hold}{\Return the current matrix\;}
+		Take a violating vector $\vect q$ and set $\vect v=\matr P\vect q$\;
+		Use $\sigma=1$ for a lower violation and $\sigma=-1$ for an upper violation\;
+		Add $\sigma\eta\vect v\vect v\tran/(\vect q\tran\vect v)$ to $\matr P$\;
+		Round symmetric entries together to multiples of $\tau$ and add $k\tau\matr I$\;
+	}
+\end{algorithm2e}
+
+\subsection{Predicting the correction widths}\label{sec:two-predict}
+
+Consider one owner at a fixed multiplier.
+An arc can be named publicly by a pair of vertices, even though its length is private.
+Make a list of labels $\vect v_\nu=\beta_\nu\vect a_\nu$, one per ordered pair of distinct vertices and each dyadic scale $\beta_\nu$ from $N^{-32}$ to $N^{32}$, and include a zero label.
+Write $R_*$ for the list size.
+A label costs $O(L)$ bits.
+We describe the private graph and its public prediction by two vectors of masses $\vect\pi,\vect q$ on this list, both of total $G=8n$.
+
+\paragraph{Representing the private graph}
+For each arc choose $\beta\le\widehat b_e<2\beta$ on the dyadic grid.
+Set $z=\widehat b_e/\beta$ and assign
+\[
+	\frac{\widehat w_e(2-z)}{\beta}\text{ to }\beta\vect a_e,\qquad
+	\frac{\widehat w_e(z-1)}{2\beta}\text{ to }2\beta\vect a_e .
+\]
+Add contributions to equal labels.
+Their sum per arc is at most $(9/8)\widehat w_e/\widehat b_e$, so~\eqref{eq:two-mass} leaves room to fill to~$G$ at zero.
+This interpolation gives both the widths and a quadratic form in the full vertex space,
+\begin{equation}\label{eq:two-dict}
+	W(S)=\sum_\nu\pi_\nu|\vect v_\nu\tran\ind_S|,
+	\qquad \matr J=\sum_\nu\pi_\nu\vect v_\nu\vect v_\nu\tran
+	=\sum_e\widehat w_e\widehat b_e\vect a_e\vect a_e\tran .
+\end{equation}
+By~\eqref{eq:two-mass} and~\eqref{eq:two-dyad}, every positive-mass label satisfies
+$\vect v_\nu\vect v_\nu\tran\preceq K\matr J$ for $K=16$.
+
+The total change of $\vect\pi$ in $\ell_1$ over consecutive checkpoints at the same multiplier, summed over all multipliers, is $O(V+\epsilon nB)$ for $B$ checkpoints in total.
+Indeed, before rounding, the two masses are $g_e z(2-z)$ and $g_e z(z-1)/2$ for $z=1/(t_e\beta)$.
+The prescriptions agree at each dyadic boundary and the two polynomials have bounded derivatives on $[1,2]$.
+Their variation is therefore bounded by a constant times $\int(|\mathrm d g_e|+g_e|\mathrm d\log t_e|)$, allowing all dyadic scales between checkpoints.
+Rounding changes the masses by $O(\epsilon g_e)$ even across a boundary.
+Aggregation cannot increase the distance, and adjusting the zero label at most doubles it.
+
+\paragraph{The guarantee for a correction message}
+Initialize $\vect q$ uniformly at each new multiplier.
+Each failed prediction will give a message of $O(kL)$ bits for some $k\ge1$.
+From the message both parties can compute a sign $\xi$ and a vector $\vect F\in[0,1]^{R_*}$ such that, for $C=2K$,
+\begin{equation}\label{eq:two-feedback}
+	\xi(\vect\pi-\vect q)\tran\vect F>
+	\vect\pi\tran\vect F/20+k/(1000C).
+\end{equation}
+The larger the second term, the longer a message we can afford.
+We first show how to obtain such messages.
+
+\paragraph{Checking which labels to retain}
+At the beginning of each trial take the set~$I$ of all nonzero labels.
+For this set form the public matrix and leverage scores
+\[
+	\matr H=\sum_{\nu\in I}q_\nu\vect v_\nu\vect v_\nu\tran,
+	\qquad \ell_\nu=\vect v_\nu\tran\matr H^\dagger\vect v_\nu\quad(\nu\in I),
+\]
+where the pseudoinverse inverts on the range and vanishes on the kernel.
+While a score exceeds~$C$, remove a maximizer and recompute, breaking ties by index.
+Removal leaves $\vect q$ unchanged.
+All entries of $\vect q$ will remain positive, so each retained $\vect v_\nu$ lies in the range of~$\matr H$.
+Consequently the final list satisfies
+$\vect v_\nu\vect v_\nu\tran\preceq C\matr H$ for every $\nu\in I$.
+
+The owner checks whether any removed label has positive private mass.
+If none does, use the retained edges with capacities $q_\nu\beta_\nu$ for the predicted graph.
+Its zero cuts are safe by~\eqref{eq:two-dict}.
+Otherwise the owner sends the first wrongly removed index~$\nu$.
+Replay the deletions up to the moment just before removing~$\nu$.
+For the matrix and scores at that moment put $\vect h=\matr H^\dagger\vect v_\nu/\ell_\nu$ and
+$F_j=(\vect v_j\tran\vect h)^2$ for $j\in I$, zero elsewhere.
+Cauchy--Schwarz and maximal leverage give $0\le F_j\le1$.
+We have $\vect q\tran\vect F=1/\ell_\nu<1/(2K)$.
+Since all nonzero labels of positive private mass are still present and $\vect v_\nu\tran\vect h=1$,
+$\vect\pi\tran\vect F=\vect h\tran\matr J\vect h\ge1/K$.
+Round each feature down on the coarsest dyadic grid of spacing at most $1/(100KG)$.
+This leaves $\vect\pi\tran\vect F\ge0.99/K$ and proves~\eqref{eq:two-feedback} with $\xi=1$ and $k=1$.
+
+\paragraph{Describing a private cut}
+Suppose all positive-mass nonzero labels were retained but~\eqref{eq:two-error} holds.
+Write $Q,W$ for this owner's predicted and private widths of the offending cut~$S$.
+We would like to send just the crossing labels at one scale.
+Their signs can help predict each other even across scales.
+For instance, if two successive arcs on a path have signed differences $-1$ and $+1$, an arc joining the endpoints cannot cross, as in \figref{signs}.
+
+\begin{figure}[htb]
+	\centering
+	\begin{tikzpicture}[drawing]
+		\foreach \dx/\stepname/\markone/\marktwo/\markthree in {0/Initial predictions/0/0/0,4.6/After one correction/$-1$/$?$/$?$,9.2/After two corrections/$-1$/$+1$/0}{
+			\begin{scope}[xshift=\dx cm]
+				\draw[room,dashed,fill=room!6] (-.52,-.48) rectangle (3.45,.52);
+				\node[room,anchor=west] at (-.46,.27) {$S$};
+				\node[site] (u) at (0,0) {$u$};
+				\node[site] (v) at (1.45,1.48) {$v$};
+				\node[site] (w) at (2.9,0) {$w$};
+				\draw[arcflow] (u) -- node[above left] {\markone} (v);
+				\draw[arcflow] (v) -- node[above right] {\marktwo} (w);
+				\draw[fix] (u) -- node[above] {\markthree} (w);
+				\node[font=\sffamily\small] at (1.45,-.91) {\stepname};
+			\end{scope}
+		}
+	\end{tikzpicture}
+	\caption{Describing a cut by the signs of its arc differences.
+		The sender knows the dashed set.
+		With equal edge weights the first correction leaves two predictions at half integers.
+		The receiver can infer the last sign exactly from the other two, even if the labels have different scales.
+		Question marks indicate the half-integer ties.}
+	\label{fig:signs}
+\end{figure}
+
+Process the retained labels in decreasing order of scale, stopping at a threshold~$\beta$ to be chosen.
+The signed status of a label~$\nu$ is $\vect a_\nu\tran\ind_S\in\{-1,0,1\}$.
+At each scale let $\vect h_0$ minimize $\vect h\tran\matr H\vect h$ subject to all equalities
+$\vect a_\nu\tran\vect h=\vect a_\nu\tran\ind_S$ learned so far.
+Use the minimizer of smallest Euclidean norm to break ties.
+Predict each current status by rounding $\vect a_\nu\tran\vect h_0$ to the nearest of $-1,0,1$ with fixed ties.
+If any prediction is wrong, transmit such a label and its true status, impose this equality and recompute.
+When all are right, impose all current predictions as equalities for later scales.
+
+The receiver can replay this calculation.
+Each correction names its own scale, so a jump to a smaller scale means that all remaining predictions at the preceding scales were correct.
+Send the threshold, the ordered corrections and an end marker.
+With $m_\gamma$ corrections at scale~$\gamma$, this costs $O(k_\beta L)$ bits for
+$k_\beta=1+\sum_{\gamma\ge\beta}m_\gamma$.
+
+\paragraph{Charging a prefix to the increase in energy}
+A correction at scale~$\beta$ raises the minimum energy by at least $\beta^2/(4C)$.
+Indeed, for the change $\vect b$ of minimizer we have $|\vect v_\nu\tran\vect b|\ge\beta/2$ and $\vect v_\nu\vect v_\nu\tran\preceq C\matr H$.
+The cross term vanishes by optimality on the old affine space.
+Higher scales already contribute exactly their final energies.
+Since $\ind_S$ remains feasible,
+\[
+	m_\beta\le4C E_\beta/\beta^2,\qquad
+	E_\beta=\sum_{\substack{\nu\in I\text{ crossing }S\\\beta_\nu\le\beta}}q_\nu\beta_\nu^2 .
+\]
+Let $B_*$ be the largest retained crossing scale, which exists by~\eqref{eq:two-error} and support retention.
+All higher stages predict zero correctly.
+Applying the leverage bound to $\ind_S$ at a largest crossing label gives
+$B_*^2\le C E_{B_*}\le C B_*Q$.
+Reversing the geometric sums gives
+\[
+	\sum_{\beta\le B_*}\beta k_\beta
+	\le 2B_*+2\sum_{\gamma\le B_*}\gamma m_\gamma
+	\le 2CQ+8C\sum_{\gamma\le B_*} E_\gamma/\gamma
+	\le18CQ .
+\]
+Each crossing term contributes at most $2q_\nu\beta_\nu$ to the last sum.
+
+Take $\vect F^\beta$ to indicate the retained crossing labels at scale~$\beta$ and $\xi=\sgn(W-Q)$.
+The weighted sum over $\beta\le B_*$ with coefficients~$\beta$ of the left sides of~\eqref{eq:two-feedback} is $|W-Q|$.
+The right sides sum to at most $W/20+18Q/1000$.
+By~\eqref{eq:two-error} some threshold works.
+The sender simulates the entire pass privately to find it and sends only the chosen prefix and the sign.
+
+\paragraph{Updating the public masses}
+Use the linear update Prod of Cesa-Bianchi, Mansour and Stoltz~\cite[Section~3]{CesaBianchiMS07}, followed by uniform mixing, a rescaling of the fixed-share rule of Herbster and Warmuth~\cite[Figure~1]{HerbsterW98}.
+Set $\theta=1/1000$ and $\lambda=\theta/(10^6CG)$.
+Update the full list, including removed labels and the zero label, by
+\[
+	q_j^+=(1-\lambda)\frac{q_j(1+\xi\theta F_j)}
+	{1+\xi\theta\vect q\tran\vect F/G}+\frac{\lambda G}{R_*}.
+\]
+This maintains total~$G$ and $q_j\ge\lambda G/R_*$.
+At fixed target $\vect\pi$ the nonnegative potential $\sum_j\pi_j\log(G/q_j)$ drops by at least
+\[
+	\theta\xi(\vect\pi-\vect q)\tran\vect F-\theta^2\vect\pi\tran\vect F-2\lambda G=\Omega(k)
+\]
+by~\eqref{eq:two-feedback}.
+Here we used $\log(1+x)\ge x-x^2$ for $|x|\le1/2$, $\log(1+x)\le x$ and $F_j^2\le F_j$.
+Thus retries terminate even at a single frozen checkpoint.
+The initial value is $G\log R_*$, and a change of target increases it by at most $\log(R_*/\lambda)\norm{\Delta\vect\pi}_1$.
+Over both owners and all scales, Lemma~\ref{lem:two-cost} gives
+\[
+	\sum k=O((GL+V+\epsilon nB)L)=O(nL^3).
+\]
+Thus all messages correcting predicted widths cost $O(nL^4)$ bits.
+
+\begin{algorithm2e}[htb]
+	\caption{Correcting one owner's public prediction}\label{alg:predict}
+	Form the retained list by removing a maximum leverage label while that leverage exceeds $C$\;
+	\eIf{a nonzero label of positive private mass was removed}{
+		Send the first such index and reconstruct the squared feature just before its removal\;
+		Round the feature down and set $\xi=1$\;
+	}{
+		Take the private cut witnessing~\eqref{eq:two-error} and simulate the signed predictions in decreasing scale order\;
+		Choose a threshold satisfying~\eqref{eq:two-feedback} and send it with the sign, the ordered corrections and an end marker\;
+		Replay this prefix and form the feature of retained crossing labels at the threshold\;
+	}
+	Update all public masses by the linear rule and uniform mixing\;
+\end{algorithm2e}
+
+\subsection{Tracking the net inflows}\label{sec:two-track}
+
+It remains to maintain~\eqref{eq:two-image}.
+Fix an owner, put $\vect b=\matr A_i\widehat{\vect f}_i$ and write $\vect\zeta=\vect b-\vect s_i$.
+Measure the error by $\vect\zeta\tran\matr J^\dagger\vect\zeta$ for a matrix~$\matr J$ on the fixed span of the owner's incidence columns.
+At each checkpoint use the matrix in~\eqref{eq:two-dict}.
+Between checkpoints we will use intermediate matrices on the same span.
+
+\paragraph{One message}
+Call a label $\vect v=\alpha\vect a_e$ admissible if $\vect v\vect v\tran\preceq K\matr J$.
+For any chosen list of admissible labels, test whether $|\vect v\tran\matr J^\dagger\vect\zeta|\le\delta$ for all of them, where $\delta=1/512$.
+While a test fails, send its signed label and add $\pm(\delta/K)\vect v$ to the public estimate~$\vect s_i$, with the sign of the tested scalar.
+The linear term in the energy drops by more than $2\delta^2/K$.
+The quadratic cost is at most $\delta^2/K$ by admissibility.
+Thus each $O(L)$-bit message pays for itself by a constant drop in energy.
+
+At the checkpoint take one label per arc, with $\alpha$ the largest power of two at most $\widehat b_e$.
+These labels are admissible by~\eqref{eq:two-mass}.
+Since $\vect\zeta$ stays in the column span, passing the tests implies
+\[
+	|\vect\zeta(S)|=|\ind_S\tran\matr J\matr J^\dagger\vect\zeta|
+	\le\sum_{e\in\delta_i(S)}\widehat w_e\widehat b_e
+	|\vect a_e\tran\matr J^\dagger\vect\zeta|\le2\delta W_i(S).
+\]
+To initialize $\vect s_i$ at each new multiplier, round $\widehat f_e$ down to multiples of $N^{-60}$ on each arc and send the resulting vertex balances.
+This costs $O(nL)$ bits and starts the energy below one by the triangle inequality, since $(\vect a_e\tran\matr J^\dagger\vect a_e)^{1/2}\le 2t_e\le2N^4$.
+
+\paragraph{Changing the balances}
+Consider two successive checkpoints at the same multiplier, indicated by superscripts $0,1$.
+Write $\omega_e^j=\widehat w_e^j\widehat b_e^j$ for their matrix coefficients, $r_e=[\omega_e^0-\omega_e^1]_+$ and $\matr B_+=\sum_e r_e\vect a_e\vect a_e\tran$.
+Enlarge the matrix from $\matr J^0$ to $\matr J_0=\matr J^1+\matr B_+$, which dominates both endpoints.
+This can only decrease the energy.
+
+Change $\vect b$ one arc at a time.
+Use the dyadic floor of $\max(\widehat b_e^0,\widehat b_e^1)$ as label scale, which is admissible since $\matr J_0$ dominates both endpoints.
+Split each change into pieces $\rho\vect v$ with $|\rho|\le\delta/K$, taking the maximum size except for the last.
+Enforce the tests before and after each piece.
+The energy increase from the piece is at most $2\delta|\rho|+K\rho^2\le3\delta|\rho|$.
+The sum of $|\rho|$ is at most a constant times
+\[
+	\sum_e\min(t_e^0,t_e^1)|\widehat f_e^1-\widehat f_e^0|.
+\]
+Summed over all pairs of consecutive checkpoints this is $O(V+\epsilon nB)$.
+Indeed, prices move first at fixed lengths.
+Then each $f_e$ is monotone as a function of $t_e$ at fixed~$x_e$.
+Even if the length backtracks, the integral of $t_e|\mathrm d f_e|$ covers the journey between the two endpoint lengths.
+Rounding contributes at most $\epsilon(g_e^0+g_e^1)$ per arc.
+
+\paragraph{Decreasing the matrix}
+Use $\matr J_j=\matr J^1+4^{-j}\matr B_+$ through $j=64L$, then switch to $\matr J^1$.
+Before each decrease enforce the tests at the dyadic floors of $\max(2^{-j}\widehat b_e^0,\widehat b_e^1)$.
+They are admissible since $\matr J_j$ dominates $4^{-j}\matr J^0$ and $\matr J^1$.
+Consecutive matrices satisfy $\matr J'\preceq\matr J\preceq4\matr J'$ even at the last change.
+Indeed, $\matr J^0\preceq N^{20}\matr J^1$ by summing
+$\vect a_e\vect a_e\tran\preceq 3(t_e^1)^2\matr J^1$ with coefficients $\omega_e^0\le 2N^7$ over at most $N$ arcs.
+Enforce the checkpoint tests at $\matr J^1$ once more to finish.
+
+For $\vect h=\matr J^\dagger\vect\zeta$ the energy rise is at most $4\vect h\tran(\matr J-\matr J')\vect h$.
+Indeed, in coordinates on the common span making $\matr J$ the identity, apply $1/z-1\le4(1-z)$ to eigenvalues $z\in[1/4,1]$ of $\matr J'$.
+The tests give $|\vect a_e\tran\vect h|\le3\delta\min(2^jt_e^0,t_e^1)$.
+Thus each arc contributes at most
+\[
+	O\left(\delta^2 r_e \min\{(t_e^0)^2,4^{-j}(t_e^1)^2\}\right)
+\]
+to the rise at step~$j$.
+
+To sum these bounds, put $\chi=t_e^1/t_e^0$ and $\Lambda=r_e(t_e^0)^2$.
+The geometric tail gives $O(\Lambda(1+\log_+\chi))$, where $\log_+\chi=\max(0,\log\chi)$.
+Up to factors $1\pm3\epsilon$, the two terms in the positive difference defining $\Lambda$ are $g_e^0$ and $g_e^1/\chi^2$.
+For $\chi\le1$ compare the second with $g_e^1$.
+For $\chi>1$ use $1-\chi^{-2}\le 2\log\chi$ and $\Lambda\le(1+3\epsilon)g_e^0$.
+In either case the charge is at most
+\[
+	O\left(|g_e^1-g_e^0|+g_e^0\log_+\chi+\epsilon(g_e^0+g_e^1)\right).
+\]
+The price move changes $g_e^0$ by a factor at most $1.01$.
+Then $g_e$ increases as a function of $t_e$ at fixed~$x_e$.
+Travel from $t_e^0$ to a larger $t_e^1$ therefore costs at least $g_e^0\log\chi/1.01$ in $\int g_e|\mathrm d\log t_e|$.
+This charges all increases to $O(V+\epsilon nB)$.
+Only the corrections to $\vect s_i$ and an end flag are sent, with the intermediate stages kept private.
+Including initialization and flags, the balance estimates cost $O(nL^3)$ bits.
+
+\begin{algorithm2e}[htb]
+	\caption{Tracking one owner's inflows at successive checkpoints}\label{alg:track}
+	At a new multiplier send balances of the amounts rounded down on the $N^{-60}$ grid\;
+	Enforce the admissible label tests by sending signed labels until all pass\;
+	\For{each transition to a new checkpoint at this multiplier}{
+		Enlarge the matrix to $\matr J_0$ and enforce the tests for the changing balances\;
+		Split each arc change into the prescribed pieces, enforcing the tests after every piece\;
+		\For{$j=0,\ldots,64L$}{
+			Enforce the tests at the current dyadic scales\;
+			Decrease the matrix to $\matr J_{j+1}$ or to $\matr J^1$ in the last step\;
+		}
+		Enforce the new checkpoint tests and signal completion\;
+	}
+\end{algorithm2e}
+
+\subsection{Local arithmetic and recovery}\label{sec:two-round}
+
+The use of irrational lengths in the analysis leaves two issues.
+The parties must be able to perform the tests with rationals of polynomial bit length.
+They also have to round the final flow without sending its fractional part arc by arc.
+
+\paragraph{Finite computations}
+At each stored private matrix, the smallest eigenvalue is at least $N^{-42}$ by initialization and the upward rounding after each move.
+All entries are polynomially bounded.
+Indeed, each rooted coordinate vector is a sum of at most $n$ signed columns along a path to the component root, and all lengths are at most $N^4$ by the potential bound.
+Consequently the rounded matrices have $O(L)$ bits per entry, $t_e\ge N^{-21}$ at tests and $w_e\ge N^{-O(p)}$.
+Since $p$ is even, $w_e^p$, $|f_e-m_e|^p$ and $(1/t_e)^2$ are rational whenever the prices and matrices are rational.
+Bisection with $O(pL)$ fractional bits gives~\eqref{eq:two-dyad}, using the sign of~$x_e$ for $f_e-m_e$.
+A failed semidefinite test yields a rational witness by symmetric elimination.
+A negative diagonal gives a witness immediately, and a zero diagonal with a nonzero off-diagonal entry gives one in two coordinates.
+Otherwise discard zero rows and pivot on positive diagonals, lifting any witness by back substitution.
+
+Store the public masses over one denominator.
+An update multiplies their integer numerators by factors on a common $O(L)$-bit grid, normalizes by their sum and mixes with the uniform distribution.
+Thus the common denominator grows by $O(L)$ bits per update.
+All public minimizations use rational linear equations for stationarity and the constraints.
+For a tie, project any minimizing vector orthogonally off the space of differences of minimizers.
+Elimination uses ratios of minors after clearing denominators, of polynomial bit length.
+Each changed price adds $-\eta/(4Q(S))$ with polynomial bit length, so even the product of the denominators over all moves has polynomial bit length.
+The same is true for the dyadic balance corrections.
+The private changes of $\vect b$ require only polynomially many pieces by the length and capacity bounds.
+Routing uses an ordinary polynomial-time maximum-flow algorithm after clearing denominators.
+All labels, matrices and lists have polynomial size, and each incorrect status prediction fixes a new equality.
+Together with the preceding counts this proves the local bit bound.
+
+\paragraph{Two forests}
+At the last multiplier the cost gap is at most $1/4$.
+Use the classical cancellation of fractional cycles, as in Fleischer and Orlin~\cite[Section~3.1]{FleischerO00}.
+On an undirected cycle of fractional arcs increase amounts along the traversal and decrease them against it by the same quantity.
+Choose the cheaper direction and continue until the first arc reaches an integer.
+This preserves all balances and never raises cost.
+Each owner first does this privately until its fractional arcs form a forest.
+Two oppositely directed arcs form a cycle of length two.
+The number of cancellations is at most the arc count, and a common denominator for the starting amounts suffices throughout.
+
+Each owner now sends $\matr A_i\lfloor\vect z_i\rfloor$ and the endpoints, directions, costs and local identifiers of its fractional forest.
+The public division $\vect d_i$ is still valid, so the parties can reconstruct the fractional parts by stripping leaves with prescribed balances $\vect d_i-\matr A_i\lfloor\vect z_i\rfloor$.
+Continue cancelling cycles on the union of the forests.
+An integral total balance vector precludes any remaining fractional leaf.
+The result is integral and optimal by integrality of the optimum cost.
+Exchange both cost totals.
+Alice announces in one bit whether a star arc carries flow.
+Recovery costs $O(nL)$ bits.
+Together with the $O(nL^4)$ bits for predictions, $O(nL^3)$ bits for the balances and a constant number of flags per trial, this proves Theorem~\ref{thm:two}.
+
+\begin{algorithm2e}[htb]
+	\caption{Recovering an integral flow without publishing the private amounts}\label{alg:two-recover}
+	\ForEach{owner $i$ privately}{
+		Cancel fractional cycles in the cheaper direction until only a forest remains\;
+		Send $\matr A_i\lfloor\vect z_i\rfloor$ and the descriptions of the fractional edges\;
+	}
+	Use the division $\vect d_i$ to recover the fractional remainders by leaf elimination\;
+	Cancel fractional cycles jointly on the union of the forests\;
+	Each owner adds the assigned remainders to its own integer parts\;
+	Exchange cost totals and the star flag\;
+\end{algorithm2e}
+
+\subsection{Lower bounds for the cost and for the flow}\label{sec:two-lower}
+Each path in our lower-bound network multiplies a capacity known to Alice by a saving known to Bob.
+The optimum therefore encodes an inner product of their private inputs.
+For maximum flow, the required output itself reveals Alice's input.
+
+\begin{proof}[Proof of Theorem~\ref{thm:lower}]
+	Let $r = n - 2$ and $U = r\ge2$.
+	Alice and Bob have respective inputs $\vect{x},\vect{y} \in \{1,\ldots,U\}^r$.
+	Use internal vertices $v_1,\ldots,v_r$ between~$s$ and~$t$ and require a net outflow of $rU$ at~$s$ and a net inflow of $rU$ at~$t$, with zero balances elsewhere.
+	Alice has arc $s v_i$ of capacity~$x_i$ and cost $1$.
+	Bob has arc $v_i t$ of capacity~$U$ and cost $U + 1 - y_i$.
+	Give Alice a publicly specified bypass $st$ of capacity $rU$ and cost $U + 2$.
+	Each two-arc path saves $y_i > 0$ per unit relative to the bypass.
+	The paths have disjoint capacities, so
+	\[
+		\OPT = (U + 2)rU - \sum_{i = 1}^r x_i y_i .
+	\]
+	In particular the value determines the inner product modulo~$U$.
+	\figref{lower} shows how the savings add up.
+
+	\begin{figure}[htb]
+		\centering
+		\begin{tikzpicture}[font=\small,>=Stealth]
+			\node[site] (s) at (0,0) {$s$};
+			\node[site] (t) at (8,0) {$t$};
+			\foreach \idx/\heightval/\capacityval/\costval/\saving in {1/1.58/1/2/2,2/0/3/3/1,3/-1.58/2/1/3}{
+				\node[site] (v\idx) at (4,\heightval) {$v_{\idx}$};
+				\draw[arcflow] (s) -- node[above,sloped,near end] {$(\capacityval,1)$} (v\idx);
+				\draw[fix] (v\idx) -- node[above,sloped,near start] {$(3,\costval)$} (t);
+				\node at (10.13,\heightval) {$\capacityval \cdot \saving$};
+			}
+			\draw[arcflow] (s) .. controls (.78,-3.65) and (7.22,-3.65) ..
+				node[midway,below]{bypass $(9,5)$} (t);
+			\node at (10.13,2.21) {Saving};
+		\end{tikzpicture}
+		\caption{How the minimum cost reveals an inner product for $r = U = 3$.
+			The arc labels give (capacity, cost).
+			The middle path carries three units at a cost of $1 + 3 = 4$ per unit instead of 5.
+			The paths save $2 + 3 + 6 = 11$ in total, so the optimum is $45 - 11 = 34$.}
+		\label{fig:lower}
+	\end{figure}
+
+	We now show that a short transcript cannot predict this residue on most inputs.
+	Encode the~$U$ possible answers by equally spaced points on the unit circle.
+	The following argument works for composite~$U$ and when just one party outputs the answer.
+	It is the rectangle argument of Lindsey's lemma for binary inner product (see the full version of~\cite[Appendix~B.3]{BuhrmanCMW10}).
+	Put $D = U^r$, $\omega = \exp(2 \pi\mathrm i/U)$ and define~$\matr{B}$ with entries $B_{\vect{x} \vect{y}} = \omega^{\vect{x}\tran \vect{y}}$.
+	Distinct rows are orthogonal.
+	Indeed, for two different inputs~$\vect{x}$, the sum defining the inner product contains a factor $\sum_{j = 1}^U\omega^{aj}$ for some nonzero coordinate difference~$a$ modulo~$U$.
+	This factor vanishes, so $\matr{B} \matr{B}^*=D \matr{I}$.
+	Here $*$ denotes conjugate transpose.
+	Fix the coins for success at least $2/3$ on uniform pairs.
+	Correct answers contribute $1$ to the real part of the phase correlation, and an error contributes at least $-1$.
+	The real part of the correlation of the predicted phases with~$\matr{B}$, summed over all entries, is at least $D^2/3$.
+
+	At a deterministic leaf the transcript restricts each input separately, so the input set is a rectangle $S \times R$.
+	If Bob outputs the result, his predicted phase there depends only on~$\vect{y}$.
+	By the operator norm of~$\matr{B}$ the contribution has absolute value at most $\sqrt{D|S||R|}$.
+	Summing over at most $2^b$ leaves for a~$b$-bit protocol and applying Cauchy--Schwarz gives
+	$D^2/3 \le D^{3/2}2^{b/2}$.
+	Hence $b \ge \log_2 D - O(1)$.
+
+	For maximum flow, remove the bypass, costs and prescribed balances.
+	Every maximum flow saturates Alice's arcs, so Bob's arc amounts must equal~$\vect{x}$.
+	Fix Bob's input and fix coins for success on at least two thirds of uniform~$\vect{x}$.
+	Each successful transcript determines one~$\vect{x}$.
+	Counting transcripts proves the second claim.
+\end{proof}

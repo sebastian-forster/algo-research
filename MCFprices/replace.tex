@@ -1,0 +1,10 @@
+\begin{algorithm2e}[htb]
+	\caption{Replacing a tree after a batch of positive weight additions}\label{alg:replacement}
+	Mark the root paths from the endpoints of all additions\;
+	\If{no path was marked}{\Return the current tree\;}
+	Collect each marked edge once and insert the additions as chords\;
+	Construct a tree for this smaller graph with every marked vertex a terminal\;
+	Suspend the marked edges, recording their differences and replacement paths\;
+	Keep the other branches attached and aggregate their residuals at the marked vertices\;
+	\Return the resulting tree rooted at the new root\;
+\end{algorithm2e}

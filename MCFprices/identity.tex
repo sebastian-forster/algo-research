@@ -1,0 +1,45 @@
+\subsection{Two ways an arc can be expensive}\label{sec:identity}
+
+For the moment give the vertices arbitrary prices~$\vect y$ and fix a positive cost multiplier~$T$.
+Write $x_e=\vect a_e\tran\vect y-Tc_e$.
+We call $x_e$ the profit per unit on the arc.
+It is the value of the net inflow created by one unit, less its scaled cost.
+An arc free to choose an amount between zero and $u_e$ would choose $u_e$ if $x_e>0$ and zero if $x_e<0$.
+Its best possible profit is $u_e[x_e]_+$.
+
+\begin{lemma}[The price certificate]\label{lem:certificate}
+	At any prices the number
+	\[
+		L(\vect y)=\bigl(\vect d\tran\vect y-\sum_e u_e[x_e]_+\bigr)/T
+	\]
+	is a lower bound on the cost of every feasible flow.
+	For amounts $\zerovec\le\vect f\le\vect u$ and residual $\vect r=\matr A\vect f-\vect d$,
+	\begin{equation}\label{eq:common}
+		T(\vect c\tran\vect f-L(\vect y))
+		=\sum_e\bigl(u_e[x_e]_+-x_e f_e\bigr)+\vect y\tran\vect r .
+	\end{equation}
+\end{lemma}
+\begin{proof}
+	Substitute $T\vect c=\matr A\tran\vect y-\vect x$.
+	Each summand in parentheses is nonnegative, and the last term vanishes for a feasible flow.
+\end{proof}
+
+There are two ways to lose profit.
+An arc may carry flow at a negative profit, or it may leave capacity unused at a positive profit.
+Once the flow balances, these losses account for the entire gap to our lower bound.
+While it is still unbalanced we also have to account for the residual.
+Indeed, simply letting every arc choose its favorite amount can make the first sum zero even in an infeasible instance.
+
+\paragraph{The price of a repair}
+Let $s_e=\min\{f_e,u_e-f_e\}$.
+Suppose a correction $\vect h$ satisfies $\matr A\vect h=-\vect r$ and $|h_e|\le\epsilon s_e$ for $\epsilon\le1$.
+Then $\vect f+\vect h$ is feasible.
+Its loss on each arc increases by at most $\epsilon |x_e|s_e$, at most $\epsilon$ times the original loss.
+This explains our recurring objective.
+We would like each arc to come close to its preferred decision while retaining enough room for a cheap correction.
+If the resulting certificate is less than one unit of cost and we round without increasing cost, integrality settles the problem.
+
+We next show how to arrange this in the sequential algorithm.
+The first choice is whether to treat unused capacity as a separate variable.
+Doing so gives a particularly simple price rule.
+In \secref{wide} and \secref{two} the number of prices will matter, and we will return to~\eqref{eq:common} on the original vertices.

@@ -1,0 +1,910 @@
+\section{Planar graphs in parallel}\label{sec:pl-planar}
+
+The depth bound in \secref{wide} is still nearly linear in the number of vertices.
+For Theorem~\ref{thm:planar} we use a second set of prices to keep the flow balanced at every step.
+A difference of vertex prices adjusts a reduced cost.
+A difference of face prices adjusts a flow, automatically preserving the balances.
+We maintain both sets of prices in parallel, even though a single step can change all of them.
+
+The starting point is the sequential algorithm of Dong et al.~\cite[Theorem~1 in the preprint]{DongGGLSPY25}.
+It takes about $\sqrt m$ interior-point steps and uses a hierarchy of separators to avoid reading the entire flow at every step.
+Here we use two such hierarchies, one for each set of prices.
+Both updates use the same parallel data structure and preserve the defining linear constraints even with inexact linear solves.
+We first count arithmetic operations and then give the implementation with $O(\log n)$-bit words in \secref{pl-bits}.
+Throughout this section, numbered references to Dong et al.\ refer to the preprint linked in the bibliography.
+
+\subsection{Two sets of prices}
+
+As in \secref{scaling}, set aside zero-capacity arcs.
+Check the balance sum in each connected component and discard any new isolated vertices.
+The case without remaining arcs is immediate.
+We keep both bounds on each arc, so there is no split graph here.
+We use local notation, writing $\vect b$ for the balances, $\vect x$ for the flow and $\matr B$ for the transpose of the original incidence matrix in \secref{scaling}.
+Its row for an arc has $+1$ at the head and $-1$ at the tail.
+The midpoint~$\vect x^\circ = \vect u/2$ sends half of each arc's capacity and may fail to meet the balances.
+
+Route $\vect b - \matr B\tran \vect x^\circ$ on a spanning forest by subtree sums, ignoring capacities.
+If the signed amount on a tree edge is~$a$, add two arcs parallel to the edge in opposite directions, with capacities
+\[
+	1 + 2\max\{a,0\}
+	\quad\text{and}\quad
+	1 + 2\max\{-a,0\}.
+\]
+The first arc follows the orientation used to measure~$a$.
+Both capacities are integers, and at their midpoints the two arcs contribute exactly~$a$.
+Give every new arc unit cost $1 + 2\sum_e u_e |c_e|$, summing over the original arcs.
+If an integral flow using no new arc exists, every integral optimum avoids the new arcs.
+Conversely an integral optimum that uses a new arc certifies infeasibility of the original integral problem.
+By integrality of network flows with integral data, this also decides real feasibility.
+
+Henceforth all quantities refer to this augmented graph.
+Its midpoint is feasible, every arc belongs to an undirected cycle, and the number of arcs has grown by at most a factor of three.
+For the remainder of this section let $m$ denote three times the input arc count, an upper bound on the size of the augmented arc set.
+Because each undirected edge of the simple planar graph supports at most two input arcs, and we checked isolated vertices before counting~$n$, we have $m=\Theta(n)$.
+This size bound remains available for input magnitudes and probability estimates even if many arcs were set aside.
+Use the algorithm of Klein and Reif~\cite[Theorem~3.1]{KleinR88} to embed the underlying simple graph.
+Insert parallel copies in opposite orders at the two ends of each edge.
+The face boundaries are cycles of the permutation that advances a directed edge occurrence to the next occurrence around its head.
+All this takes $\softO(m)$ work and polylogarithmic depth by standard parallel sorting, spanning forest, list ranking and tree summation algorithms.
+
+Construct the plane dual separately in each component.
+Orient the dual edge corresponding to~$e$ from its left face to its right face, and write $\matr B_*$ for the dual incidence matrix in the same edge order.
+We use the classical face representation of circulations, described by Khuller, Naor and Klein~\cite[p.~480]{KhullerNK93}, and applied to minimum-cost flow by Kaplan and Nussbaum~\cite[Section~3]{KaplanN13}.
+Indeed, $\matr B\tran \matr B_* = \matr{0}$ by telescoping around each vertex.
+The ranks add to the actual number of augmented arcs by Euler's formula, since the dual of each connected component is connected.
+Consequently
+\[
+	\ker \matr B\tran = \operatorname{im}\matr B_*.
+\]
+We maintain vertex prices~$\vect y$ and face prices~$\vect z$, initially zero, and interpret them as
+\begin{equation}\label{eq:pl-prices}
+	\vect x = \vect x^\circ + \matr B_* \vect z,
+	\qquad
+	\vect s = \vect c - \matr B \vect y .
+\end{equation}
+Here $\vect x$ is the flow and $\vect s$ is the vector of reduced costs.
+\figref{faces} shows how the two kinds of prices act on a triangle.
+In the notation of \secref{identity}, set $T=1/t$ and use vertex prices $\vect y/t$.
+The profit is $-s_e/t$ and the residual term in~\eqref{eq:common} is zero.
+
+\begin{figure}[htb]
+	\centering
+	\begin{tikzpicture}[drawing]
+		\foreach \dx/\subtitle/\yone/\ytwo/\ythree in {0/Raise the top vertex price/$+1$/$-1$/$0$,6.5/Raise the inner face price/$+1$/$+1$/$+1$}{
+			\begin{scope}[xshift=\dx cm]
+				\fill[room!8] (0,0) -- (1.8,2) -- (3.6,0) -- cycle;
+				\node[site] (a) at (0,0) {$a$};
+				\node[site] (b) at (1.8,2) {$b$};
+				\node[site] (c) at (3.6,0) {$c$};
+				\draw[arcflow] (a) -- node[above left] {\yone} (b);
+				\draw[arcflow] (b) -- node[above right] {\ytwo} (c);
+				\draw[arcflow] (c) -- node[below] {\ythree} (a);
+				\node[font=\sffamily\small] at (1.8,-.88) {\subtitle};
+			\end{scope}
+		}
+		\node[site,draw=change,very thick,text=change] at (1.8,2) {$b$};
+		\node[change] at (8.3,.73) {$+1$};
+	\end{tikzpicture}
+	\caption{Two changes on the same clockwise triangle.
+		The arc labels on the left show the changes in vertex price differences.
+		They sum to zero around the cycle.
+		On the right they show the changes in amounts.
+		Every vertex receives and sends one extra unit.}
+	\label{fig:faces}
+\end{figure}
+
+For any positive diagonal matrix~$\matr D$, the matrices
+\[
+	\matr A = \matr D \matr B
+	\qquad\text{and}\qquad
+	\matr A_* = \matr D^{-1} \matr B_*
+\]
+still have orthogonal images of complementary dimensions.
+The orthogonal projections onto these images therefore add to the identity.
+This is the reason for using reciprocal weights on the two graphs.
+
+\subsection{One interior-point step}\label{sec:pl-step}
+
+We give a short-step argument specialized to the two projections.
+It follows the robust interior-point approach of Dong, Lee and Ye~\cite[Algorithm~16 and Theorem~A.1 of the preprint]{DongLY21}, and Dong et al.~\cite[Section~2.1]{DongGGLSPY25}.
+We use an even power as the potential so that the required direction is a coordinatewise power followed by one scalar normalization.
+
+For each arc define
+\[
+	\phi_e(x) = -\log x - \log(u_e - x),
+	\qquad
+	d_e(x) = \phi_e''(x)^{-1/2}.
+\]
+At the current flow write $d_e = d_e(x_e)$ and $\ell_e = \min\{x_e,u_e-x_e\}$.
+Direct differentiation gives
+\[
+	\ell_e/\sqrt 2 \le d_e \le \ell_e,\qquad
+	|d_e'(x_e)| \le 1,\qquad
+	|d_e \phi'_e(x_e)| \le 1 .
+\]
+For a decreasing positive parameter~$t$ measure the error of arc~$e$ by
+\[
+	r_e = d_e \bigl(s_e/t + \phi_e'(x_e)\bigr).
+\]
+Choose an even integer $p = 2\lceil 50\log_2(8m)\rceil$ and set
+\[
+	\rho = 10^{-4},\qquad
+	\alpha = \frac{\rho}{100p},\qquad
+	\tau = \frac{\rho}{10^5p},\qquad
+	h = \frac{\alpha}{100\sqrt m}.
+\]
+We maintain $\|\vect r\|_p \le \rho$.
+This holds at the midpoint for $t = 10(1+\|\vect c\|_\infty\|\vect u\|_\infty)/\rho$.
+
+Before a step we read stored values $\widehat{\vect x},\widehat{\vect s},\widehat t$.
+A hat on any derived quantity means that we use those values in its definition.
+We will arrange that
+\begin{equation}\label{eq:pl-stale}
+	|x_e - \widehat x_e| \le \tau \widehat d_e,\qquad
+	\widehat d_e |s_e - \widehat s_e| \le \tau \widehat t,\qquad
+	|\widehat t/t - 1| \le \tau .
+\end{equation}
+Take $\matr D = \operatorname{diag}(\widehat{\vect d})$.
+Choose linear maps $\matr Q,\matr Q_*$ such that $\matr A\matr Q\matr A\tran$ and $\matr A_*\matr Q_*\matr A_*\tran$ each differ from the respective orthogonal projection by at most $10^{-3}$ in operator norm.
+Set $g_e = \widehat r_e^{\,p-1}$ and $\vect v = \vect g/\|\vect g\|_2$, with $\vect v = \vect{0}$ when $\vect g = \vect{0}$.
+Take the step
+\begin{equation}\label{eq:pl-step}
+	\Delta\vect z = -\alpha \matr Q_* \matr A_*\tran \vect v,\qquad
+	\Delta\vect y = \alpha t \matr Q \matr A\tran \vect v,\qquad
+	t^+ = (1-h)t .
+\end{equation}
+
+\begin{lemma}\label{lem:pl-center}
+	The step preserves strict feasibility and $\|\vect r\|_p \le \rho$.
+	Both $\matr D^{-1}\Delta\vect x$ and $\matr D\Delta\vect s/t$ have Euclidean norm at most~$2\alpha$.
+\end{lemma}
+\begin{proof}
+	Write $\vect a = \matr D^{-1}\Delta\vect x$ and $\vect j = \matr D\Delta\vect s/t$.
+	By the projection guarantees, both have norm at most~$2\alpha$ and
+	\[
+		\|\vect a + \vect j + \alpha\vect v\|_2 \le 0.002\alpha .
+	\]
+	The balances hold by~\eqref{eq:pl-prices}.
+	Since $d_e \ge (1-\tau)\widehat d_e$, we have $|\Delta x_e|/d_e \le 3\alpha$, so no bound is reached.
+
+	We first estimate the change in the error vector.
+	For this calculation suppress the arc subscript, and let $d^+ = d(x+\Delta x)$.
+	The mean-value theorem gives
+	\[
+		r^+ = \frac{d^+}{d}
+		\left(
+			r + \frac{d}{\widehat d}\frac{j}{1-h}
+			+ \frac{h}{1-h}\frac{d s}{t}
+			+ \frac{\widehat d}{d} a \xi
+		\right),
+		\qquad
+		\xi = d^2 \phi''(x+\theta\Delta x)
+	\]
+	for some $\theta \in [0,1]$.
+	As $|d'| \le 1$, we have $|\xi-1|\le 10\alpha$ and the vector with entries $d^+/d-1$ has norm at most~$3\alpha$.
+	Multiplying~$r$ by the latter entries costs at most $3\rho\alpha$ in Euclidean norm.
+	The term with~$h$ costs at most $0.011\alpha$ since $|ds/t| \le 1+\rho$.
+	The coefficients of $a,j$ differ from~$1$ by at most~$20\alpha$ each.
+	Thus
+	\[
+		\vect r^+ = \vect r - \alpha\vect v + \boldsymbol{\epsilon},
+		\qquad \|\boldsymbol{\epsilon}\|_2 \le 0.05\alpha .
+	\]
+	Also $\|\widehat{\vect r} - \vect r\|_\infty \le 10\tau$ by~\eqref{eq:pl-stale}.
+	Indeed, replacing $s,t$ in $d s/t$ costs at most $4\tau$, changing $d$ in the resulting residual costs at most $2\tau$, and $\widehat d |\phi'(\widehat x)-\phi'(x)|\le \tau/(1-\tau)^2$.
+
+	If $\|\vect r\|_p < \rho/2$, the step changes this norm by at most $2\alpha$.
+	Otherwise $w = \|\vect r\|_\infty \ge \rho/3$.
+	Write $f_e = r_e^{p-1}$.
+	Where $|r_e| \ge w/2$, the relative error in $\widehat r_e$ is at most $20\tau/w \le 0.0006/p$.
+	Hence $|g_e-f_e| \le 0.002 |f_e|$ there.
+	All remaining coordinates together contribute at most $2\sqrt m(0.51w)^{p-1}$ to $\|\vect g-\vect f\|_2$.
+	It follows that $\|\vect g-\vect f\|_2 \le 0.01\|\vect f\|_2$ and $\vect f\tran \vect v \ge 0.97\|\vect f\|_2$.
+
+	The linear term in the Taylor expansion of $\sum_e r_e^p/p$ is therefore at most $-0.9\alpha\|\vect f\|_2$.
+	The remainder is at most
+	\[
+		2(p-1)(w+2\alpha)^{p-2}\alpha^2
+		< 0.1\alpha w^{p-1},
+	\]
+	since $\alpha/w \le 3/(100p)$.
+	Thus the potential decreases, proving the invariant.
+\end{proof}
+
+\subsection{Rounding the face prices}
+
+Stop the first time $t \le 1/(100m)$.
+This takes $T = \softO(\sqrt m)$ steps, since $t$ starts polynomially bounded.
+The step count~$T$ can be computed in advance by the scalar recurrence for~$t$.
+For any feasible flow~$\vect x$ the quantity
+\[
+	G(\vect x,\vect y)
+	= \vect s\tran \vect x - \sum_e \min\{0,s_e u_e\},
+	\qquad \vect s = \vect c - \matr B\vect y,
+\]
+bounds the cost above optimum.
+Indeed, $\vect c\tran \vect x - \vect s\tran \vect x = \vect b\tran \vect y$ is independent of the feasible flow.
+When $s_e \ge 0$, putting $q = x_e/(u_e-x_e)$ gives
+\[
+	s_e x_e/t = 1 - q + r_e \sqrt{1+q^2} \le 1+\rho .
+\]
+When $s_e < 0$, the same argument gives $-s_e(u_e-x_e)/t \le 1+\rho$.
+Thus $G(\vect x,\vect y) \le 2mt < 1$ at termination.
+
+\begin{lemma}\label{lem:pl-round}
+	In the arithmetic model, any feasible real flow on a plane graph without isolated vertices and with polynomially bounded integral balances and polynomially bounded integral arc bounds can be rounded to an integral flow of no greater cost in $\softO(m)$ work and polylogarithmic depth.
+	Each amount rounds to its floor or ceiling.
+\end{lemma}
+\begin{proof}
+	Route the balances on a spanning forest, ignoring the bounds, to get an integral vector~$\vect w$.
+	The difference $\vect x-\vect w$ is a circulation, so $\vect x = \vect w + \matr B_*\vect\psi$.
+	Compute $\vect\psi$ by summing signed differences on a dual spanning forest, setting one root per component to zero.
+	For $0 \le \theta < 1$ put
+	\[
+		\vect x(\theta) = \vect w + \matr B_*
+		\lfloor \vect\psi + \theta\vect{1} \rfloor .
+	\]
+	Using the same shift on every face makes each price difference round to its floor or ceiling.
+	Thus all bounds and balances hold.
+	The average of $\lfloor \psi_f+\theta\rfloor$ over this interval is $\psi_f$, so the average flow is~$\vect x$.
+
+	Find the cheapest shift by sorting the breakpoints $1-(\psi_f-\lfloor\psi_f\rfloor)$ in $(0,1)$, including zero as the initial event.
+	At a positive breakpoint add $(\matr B_*\tran \vect c)_f$ to the cost for every face~$f$ that changes there.
+	Group equal breakpoints and take prefix sums.
+	The prices obtained by tree summation are bounded by a polynomial in~$m$ under the stated assumptions, so even computing the floors by binary search takes only logarithmic depth.
+\end{proof}
+
+\begin{algorithm2e}[htb]
+	\caption{Rounding all face prices with one common shift}\label{alg:pl-round}
+	Route the balances integrally on a spanning forest without bounds to obtain $\vect w$\;
+	Integrate $\vect x-\vect w$ on a dual spanning forest to obtain $\vect\psi$\;
+	Sort the positive breakpoints below one of $\lfloor\psi_f+\theta\rfloor$ over all faces\;
+	At each breakpoint sum $(\matr B_*\tran\vect c)_f$ over the faces changing there\;
+	Include zero as the initial event and choose $\theta$ minimizing the prefix sum\;
+	\Return $\vect w+\matr B_*\lfloor\vect\psi+\theta\onesvec\rfloor$\;
+\end{algorithm2e}
+
+After rounding, the gap with the same prices~$\vect y$ is still less than~$1$.
+For integer costs this certifies optimality among integral flows.
+We check integrality, feasibility and the gap directly, recomputing the reduced costs from~$\vect y$.
+This will let us restart if a randomized subroutine fails.
+
+We will also need polynomial bounds on the weights throughout the algorithm.
+Each summand in
+\[
+	\sum_e s_e(x_e^\circ - x_e)
+	= \vect c\tran (\vect x^\circ - \vect x)
+\]
+is at least $-2t$ by the gap calculation.
+If $\ell_e \le u_e/4$, it is at least $t u_e/(8\ell_e)$.
+For example, for $x_e \le u_e/4$ we have $s_e/t \ge (1-1/3-\sqrt 2\rho)/x_e$ and $x_e^\circ-x_e \ge u_e/4$.
+The other case is symmetric.
+The right-hand side is polynomially bounded, and $t$ remains at least inverse polynomial.
+Consequently all $d_e,\widehat d_e$ and their reciprocals are polynomially bounded.
+
+\subsection{Updates and queries for a single step}
+
+The remaining task is to implement~\eqref{eq:pl-step} without spending linear work per step.
+In either graph write $\matr A$ generically for a weighted incidence matrix, with one positive row multiplier per edge.
+Let $\vect Y$ be its current vector of prices.
+We need the following operations.
+\begin{itemize}
+	\item Replace the row multipliers and the entries of~$\vect g$ on a set of~$k$ edges, leaving all prices unchanged.
+	\item Add $\lambda\matr Q\matr A\tran \vect g$ to~$\vect Y$ for any scalar~$\lambda$.
+	\item Read the endpoint prices on any set of~$k$ edges.
+\end{itemize}
+The first and third operations will take $\softO(\sqrt{mk})$ work for $k \ge 1$.
+The second will take constant work.
+All three will take polylogarithmic depth.
+In particular, normalization by $\|\vect g\|_2$ enters only through~$\lambda$.
+A binary sum tree on the squares of the entries maintains this norm.
+We take $\lambda=0$ on both graphs when the norm vanishes.
+
+\subsection{A hierarchy of edge sets}\label{sec:pl-separators}
+
+Use a separate binary tree for each graph.
+The root contains all edges, a node~$R$ partitions its edges between two children, and each leaf contains one edge.
+The separator of an internal node is the set of vertices incident to edges of both children.
+
+\begin{lemma}\label{lem:pl-partition}
+	With high probability we can construct such a tree of polylogarithmic height with separators of size $\softO(\sqrt q)$ at every node of~$q$ edges.
+	The construction takes $\softO(m)$ work and $\softO(\sqrt m)$ depth.
+\end{lemma}
+\begin{proof}
+	Replace each vertex of the current region by a path through its incident edge ends in their cyclic order in the embedding.
+	Keep the original edges between the corresponding ends.
+	This gives a plane graph on $2q$ vertices of maximum degree three.
+	It suffices to find a cut with both sides of size $\Omega(q)$ and $\softO(\sqrt q)$ crossing edges in this graph.
+	We can spend $\softO(\sqrt q)$ successive breadth-first search levels on this task, since we build the tree only once.
+
+	\emph{Short trees.}
+	Use the random shifts of Miller, Peng and Xu~\cite[Section~4]{MillerPX13} with a discrete distribution.
+	For $q \ge 2$ let $\pi = 1/\lceil\sqrt q\rceil$.
+	Each vertex~$v$ independently draws a nonnegative integer $Z_v$ with $\Pr[Z_v\ge i]=(1-\pi)^i$.
+	A vertex~$w$ joins the center~$v$ maximizing $Z_v-\operatorname{dist}(v,w)$, breaking ties by a fixed ordering.
+	The same center wins along a shortest path back to it.
+	Thus simultaneous breadth-first search with center~$v$ starting at time $\max_u Z_u - Z_v$ gives a spanning tree of each cluster, of depth at most $\max_u Z_u$.
+	Process only newly reached vertices and their incident edges, sorting simultaneous proposals by vertex and center.
+	This takes $\softO(q)$ work and $\softO(\sqrt q)$ depth when $\max_u Z_u = O(\sqrt q\log m)$.
+
+	An edge incident to~$w$ can cross clusters only if the two highest scores at~$w$ differ by at most two.
+	To bound this probability fix a candidate winner~$v$ and condition on all other shifts.
+	Winning requires $Z_v$ to exceed or meet an integer threshold.
+	Conditional on winning, a gap of at most two has probability at most $1-(1-\pi)^3 \le 3\pi$ by the geometric tail, also if the threshold is nonpositive.
+	Summing over possible winners gives the same bound unconditionally.
+	The expected number of crossing edges is $O(\sqrt q)$.
+	By Markov's inequality and the tail bound for the maximum shift, both size bounds hold with constant probability.
+	Run $O(\log m)$ trials in parallel, abort individual overlong searches and keep any partition passing both tests.
+
+	All shifts can be sampled within the same resource bounds.
+	Tabulate the tails through $O(\sqrt q\log m)$ by successive multiplications by $1-\pi$, rounding down to a grid of width $2^{-C\lceil\log_2 m\rceil}$.
+	Use independent uniform grid points and binary searches in the table.
+	The discrepancy at each threshold is at most the table length times the grid width.
+	By a union bound over thresholds and draws, the samples agree with exact draws up to truncation with arbitrarily high probability for sufficiently large~$C$.
+	Count shifts beyond the table as failed trials.
+
+	\emph{Splitting a large cluster.}
+	If every cluster has at most two thirds of the vertices, group whole clusters into two parts with at least one third each.
+	Otherwise take the unique larger cluster and use its spanning tree.
+	We recall the short-cycle argument of Lipton and Tarjan~\cite{LiptonT79}.
+	Triangulate the connected embedded cluster by inserting one vertex in every face and joining it to each corner, allowing repeated incidences.
+	Extend the tree by one incident edge per inserted vertex.
+	The dual edges complementary to this spanning tree form a tree on the triangles.
+	Indeed, their count is correct by Euler's formula, and a disconnection would give a nonempty even-degree boundary consisting only of tree edges.
+
+	Give each original cluster vertex weight one at any incident triangle.
+	Choose a centroid of this weighted dual tree, so each branch has at most half the cluster weight.
+	Remove from the original cluster the vertices on the three tree paths from the root to the corners of the centroid triangle.
+	Each dual branch attaches across an edge of this triangle.
+	The fundamental cycle of that edge separates the branch from all the other triangles, since it is the only edge of the cycle whose dual belongs to the dual tree.
+	Every original vertex of the cycle lies on the removed paths.
+	Thus every surviving component has weight at most half the cluster weight.
+	There are $\softO(\sqrt q)$ removed vertices.
+	Group the surviving components, the other clusters and one singleton per removed vertex into two balanced parts.
+	To do this, use an item of size between one third and two thirds if there is one, and otherwise take the shortest prefix of size at least one third.
+	The crossing edges lie among the edges already cut or are incident to a removed vertex, so their number is $\softO(\sqrt q)$.
+	These operations need only the embedding, tree sums, connected components, sorting and prefix sums.
+
+	Assign each original edge of the region to the side containing its first end in a fixed ordering.
+	The number of edge ends on a side differs from twice its number of assigned edges by at most the number of crossing edges.
+	A shared vertex either has a path cut by the partition or is incident to a crossing original edge.
+	This gives the asserted separator bound.
+	For balance, the tested number of crossing edges before splitting a large cluster is $O(\sqrt q)$, and the paths have length $O(\sqrt q\log m)$.
+	Use arbitrary equal halves up to rounding when $q$ is below a sufficiently large multiple of $\log^2 m$.
+	Then $q=O(\sqrt q\log m)$ itself suffices for the separator bound.
+	Otherwise each side receives a constant fraction of the edges.
+	The height is $O(\log m)$.
+	Edges at each depth are disjoint, and the regions at that depth are processed simultaneously.
+\end{proof}
+
+
+Write $C_R$ for the vertices incident to edges both inside and outside~$R$.
+Let $F_R$ consist of the separator vertices outside~$C_R$, or, at a leaf, all its endpoints outside~$C_R$.
+Every vertex belongs to exactly one set~$F_R$, at the lowest common ancestor of its incident edges.
+Put $V_R = F_R \cup C_R$.
+Each child's boundary is a subset of~$V_R$.
+
+We use a counting observation in the spirit of Dong et al.~\cite[Lemma~28]{DongGGLSPY25}.
+For any $k$ nodes, let $\mathcal R$ contain those nodes and their ancestors.
+Then
+\begin{equation}\label{eq:pl-count}
+	\sum_{R\in\mathcal R} |V_R| = \softO(\sqrt{mk}).
+\end{equation}
+At each depth the selected nodes have disjoint edge sets and there are at most~$k$ of them.
+Cauchy--Schwarz bounds the sum of their separator sizes by $\softO(\sqrt{mk})$.
+The root boundary is empty, and the sum of the two child boundary sizes is at most the parent boundary size plus twice its separator size.
+Summing over the polylogarithmically many depths proves~\eqref{eq:pl-count}, including the constant cost per leaf.
+This argument also bounds the number of visited nodes separately by $O(k\log m)$.
+In particular, a large inherited boundary at an individual region causes no problem.
+
+\subsection{Approximate elimination}
+
+For positive definite matrices, $\matr L' \approx_\epsilon \matr L$ means
+$e^{-\epsilon}\matr L \preceq \matr L' \preceq e^\epsilon\matr L$.
+A grounded Laplacian is obtained by deleting the row and column of a distinguished ground vertex from a connected weighted graph Laplacian.
+Equivalently it is positive definite, symmetric and diagonally dominant with nonpositive off-diagonal entries.
+We use two parallel operations on such matrices.
+
+\begin{lemma}\label{lem:pl-local}
+	Let $\matr L$ be a grounded Laplacian of dimension at most $O(m)$ with $s$ nonzero entries and all eigenvalues between $m^{-O(1)}$ and $m^{O(1)}$.
+	For $0<\delta,\epsilon<1$ with $\log(1/\delta) = \polylog m$ and $1/\epsilon = \polylog m$ the following constructions take $\softO(s)$ work and polylogarithmic depth.
+	\begin{enumerate}
+		\item Construct a fixed linear map differing from $\matr L^{-1}$ by at most~$\delta$ in operator norm.
+		Applying it or its transpose has the same cost bounds.
+		\item Given a nonempty index set~$C$, construct a grounded Laplacian with $\softO(|C|)$ nonzeros that approximates the Schur complement onto~$C$ within~$\approx_\epsilon$.
+	\end{enumerate}
+	For every fixed constant~$a$, the failure probability can be made at most $m^{-a}$, also when the local dimension is small.
+	For dyadic inputs of polylogarithmic bit length the same bounds hold with logarithmic-bit words, and the linear map is given by a linear circuit of polylogarithmic depth with dyadic coefficients of polylogarithmic bit length.
+\end{lemma}
+
+We prove the lemma in \secref{pl-local}.
+In the arithmetic version the weighted choices can use independent uniforms on a sufficiently fine polynomial grid.
+Couple each to a continuous uniform by rounding down.
+A choice by cumulative probabilities can change only within one grid cell of an interval endpoint.
+There are polynomially many such endpoints over a capped trial, so the additional failure probability can be absorbed in the confidence parameter by increasing the grid exponent.
+The confidence parameter matters because there will be many calls involving only a few vertices.
+
+We next describe a recursive linear solve, following Dong et al.~\cite[Sections~4 and~7]{DongGGLSPY25}.
+First add a small diagonal contribution $\gamma = m^{-K}$ to each endpoint of every edge, for a sufficiently large constant~$K$.
+Thus every region has its own positive definite matrix.
+For the full matrix $\matr L$ this gives
+\[
+	\matr A\tran \matr A \preceq \matr L
+	\preceq \matr A\tran \matr A + 2m\gamma\matr I .
+\]
+The smallest positive eigenvalue of $\matr A\tran \matr A$ is at least inverse polynomial.
+Indeed, in each component the difference of the largest and smallest entries of a vector is bounded by the sum of absolute differences along a simple path.
+Cauchy--Schwarz and the lower bound on edge weights give the claim for vectors of mean zero in each component.
+It follows that $\matr A\matr L^{-1}\matr A\tran$ differs from the projection onto $\operatorname{im}\matr A$ by at most $10^{-5}$.
+For the lower bound use the inverse of $\matr A\tran \matr A + 2m\gamma\matr I$.
+For the upper bound compare with the inverse of $\matr A\tran \matr A + \xi\matr I$ for $0 < \xi \le \gamma$ and let $\xi$ decrease to zero.
+
+At a leaf use the matrix of its grounded edge.
+At an internal node~$R$ add the two approximate Schur complements sent by the children, identifying common vertices.
+Denote the local matrix on~$V_R$, ordered as $F_R,C_R$, by
+\[
+	\matr L_R =
+	\begin{pmatrix}
+		\matr H_R & \matr J_R\\
+		\matr J_R\tran & \matr K_R
+	\end{pmatrix}.
+\]
+Send to the parent a sparse approximation to
+$\matr K_R - \matr J_R\tran \matr H_R^{-1}\matr J_R$
+with error $\epsilon = 10^{-5}/(H+1)$, where $H$ is the height of the tree.
+Empty boundaries require no message and empty eliminated sets require no inverse.
+The local input has $\softO(1+|V_R|)$ nonzeros, since each child sends a matrix of size nearly linear in its boundary.
+
+For the right-hand side $\matr A\tran \vect g$, start with each edge's contribution at its leaf and add the children's messages at internal nodes.
+Writing $\vect w_F,\vect w_C$ for the current right-hand side at a node, compute
+\begin{equation}\label{eq:pl-elim}
+	\vect h_R = \matr H_R^{-1}\vect w_F,\qquad
+	\vect w_C - \matr J_R\tran \vect h_R
+	\quad\text{as the message to the parent}.
+\end{equation}
+Back substitution obtains a vector~$\vect P$ by the rule
+\begin{equation}\label{eq:pl-back}
+	\vect P_{F_R} = \vect h_R + \matr T_R \vect P_{C_R},
+	\qquad \matr T_R = -\matr H_R^{-1}\matr J_R .
+\end{equation}
+At the root the boundary term vanishes.
+Splitting a vertex's right-hand side among its incident leaves is immaterial, since all its contributions are summed before that vertex is eliminated.
+The vector~$\vect P$ is the price change for a unit scalar step.
+
+\begin{lemma}\label{lem:pl-projection}
+	With sufficiently accurate local linear maps in place of the inverses in~\eqref{eq:pl-elim} and~\eqref{eq:pl-back}, these rules give $\vect P = \matr Q\matr A\tran \vect g$ for a fixed linear solve~$\matr Q$ satisfying the projection guarantee of~\eqref{eq:pl-step}.
+\end{lemma}
+\begin{proof}
+	First use exact local inverses.
+	In block elimination the local quadratic form splits into
+	\[
+		(\vect p_F-\matr T_R\vect p_C)\tran
+		\matr H_R(\vect p_F-\matr T_R\vect p_C)
+		+ \vect p_C\tran
+		(\matr K_R-\matr J_R\tran \matr H_R^{-1}\matr J_R)\vect p_C .
+	\]
+	Keep the first term exactly and replace the second by the transmitted form.
+	At a given depth the affected terms are added, even if they share boundary vertices.
+	All the other terms are positive semidefinite.
+	Thus all replacements at this depth together cost one factor $e^{\pm\epsilon}$ in the entire quadratic form.
+	Working from leaves to root gives a matrix $\widetilde{\matr L}\approx_{10^{-5}}\matr L$.
+	The forward and backward rules solve this matrix exactly, by the displayed completion of squares.
+	Inversion preserves the approximation, so sandwiching the inverse by $\matr A,\matr A\tran$ costs less than $3\cdot 10^{-5}$ in total projection error, including grounding.
+
+	The same reasoning within a subtree shows that each local matrix approximates the corresponding exact regional Schur complement within $\approx_{10^{-5}}$.
+	Here taking a Schur complement preserves the inequalities, because it minimizes a quadratic form over the eliminated variables.
+	Every original regional matrix has eigenvalues between~$\gamma$ and a polynomial in~$m$.
+	The same bounds hold for exact Schur complements by minimization, using zero as a possible extension for the upper bound.
+	Hence all local matrices and their principal blocks have polynomially bounded norms and inverse norms.
+
+	Use Lemma~\ref{lem:pl-local} with $\delta = m^{-K'(H+1)}$ for a sufficiently large constant~$K'$.
+	For fixed Schur messages the forward and backward passes are products of $O(H+1)$ linear maps, a constant number per level, including restrictions, sums and copies.
+	Each has norm at most $m^{O(1)}$, even accounting for all copies at that level.
+	Replacing its inverse blocks changes it by at most $m^{O(1)}\delta$.
+	Telescoping the product, including the two incidence factors, gives error at most $m^{O(H+1)}\delta < 10^{-4}$.
+	This proves the claim.
+\end{proof}
+
+\subsection{Updating accumulated prices}
+
+The current prices~$\vect Y$ contain contributions from many different systems.
+We can keep all of them in one copy of the tree.
+Store a scalar~$l$, initially zero, and one offset~$\vect o_R$ for each eliminated block, initially zero.
+Interpret prices by the recursion
+\begin{equation}\label{eq:pl-offset}
+	\vect Y_{F_R} = \vect o_R + l\vect h_R + \matr T_R\vect Y_{C_R}.
+\end{equation}
+In this formula $\matr T_R$ always uses the same fixed approximate inverse as the local solve.
+With the tree unchanged, increasing~$l$ by~$\lambda$ adds exactly $\lambda\vect P$ to the prices by~\eqref{eq:pl-back}.
+This algebraic identity needs no accuracy assumption.
+
+When $k$ leaf inputs change, take the union of their paths to the root.
+First evaluate the old prices there from the root down.
+Next rebuild the affected matrices and right-hand sides from the leaves up.
+Only nodes on these paths can change.
+At each rebuilt node set
+\[
+	\vect o_R
+	= \vect Y^{\mathrm{old}}_{F_R}
+	- l\vect h_R - \matr T_R\vect Y^{\mathrm{old}}_{C_R}
+\]
+using the new maps.
+The old prices then satisfy~\eqref{eq:pl-offset} everywhere, including at the untouched nodes.
+A read of $k$ edges uses just the first traversal.
+For a fixed level the local work is parallel, and applying $\matr T_R$ or its transpose uses only sparse multiplication and the linear map of Lemma~\ref{lem:pl-local}.
+With~\eqref{eq:pl-count}, this gives the claimed $\softO(\sqrt{mk})$ work and polylogarithmic depth.
+One can form the path union by listing ancestors and sorting to remove duplicates.
+
+\subsection{Finding stale flow amounts and reduced costs}\label{sec:pl-search}
+
+It remains to identify the entries that have gone stale without reading all of them.
+We use the dyadic intervals and subtree sketches of Dong et al.~\cite[Definition~49 and Sections~6.2--6.3]{DongGGLSPY25}.
+We can search all large subtrees in parallel and check each reported leaf exactly.
+
+\paragraph{The refresh rule}
+Divide the steps into epochs.
+At an epoch start read every edge and store the current $\vect x,\vect s,t$.
+Start a new epoch before the first step for which $\widehat t/t > 1+\tau$.
+There are $O(1+\tau^{-1}\log m)$ epochs.
+Within an epoch a refresh of an edge replaces both its flow and its reduced cost and recomputes its $\widehat d_e$ and $g_e$.
+
+Use time zero for the start of an epoch, and time~$b$ for the moment just after its $b$th step.
+At each positive time~$b$ test every interval $(a,b]$ whose length $b-a = 2^j$ divides~$b$.
+For each such interval retain only the edges not refreshed at a time strictly between~$a$ and~$b$.
+For the retained edges define
+\[
+	q_e^x = \frac{x_e(b)-x_e(a)}{\widehat d_e},
+	\qquad
+	q_e^s = \frac{\widehat d_e}{\widehat t}
+	\bigl(s_e(b)-s_e(a)\bigr).
+\]
+Put both entries equal to zero on all other edges.
+Let $L = 1+\lceil\log_2(1+T)\rceil$ and $\mu = \tau/(2L)$.
+Find all edges with $|q_e^x| \ge \mu$ or $|q_e^s| \ge \mu$.
+Complete all tests ending at the same time before refreshing their union.
+
+To see that this suffices, partition the time since an edge's last refresh into at most $2L$ aligned dyadic intervals.
+On each interval the edge was retained and both changes were below~$\mu$, unless it was just refreshed.
+The normalizations stayed fixed throughout.
+Summing gives~\eqref{eq:pl-stale}.
+Conversely, on the retained coordinates of an interval of length~$d$, the same normalization was used at every step.
+Lemma~\ref{lem:pl-center}, $t \le \widehat t$ and the triangle inequality give
+\begin{equation}\label{eq:pl-window}
+	\|\vect q^x\|_2,\ \|\vect q^s\|_2 \le 2\alpha d .
+\end{equation}
+
+\algref{pl-trial} summarizes the updates, with the interval searches detailed next.
+\begin{algorithm2e}[htb]
+	\caption{One trial of the planar algorithm}\label{alg:pl-trial}
+	Build the augmented graph, its dual and their two separator trees\;
+	Set $\vect y=\vect z=\vect0$ and choose $t$ as in \secref{pl-step}\;
+	\While{$t>1/(100m)$}{
+		Read all prices and store the current $\vect x,\vect s,t$ as $\widehat{\vect x},\widehat{\vect s},\widehat t$\;
+		Build the two linear maps and initialize the offsets to represent the current prices\;
+		Set $b=0$ and start a snapshot at each interval length\;
+		\While{$\widehat t/t\le1+\tau$ and $t>1/(100m)$}{
+			Apply~\eqref{eq:pl-step} by changing the two scalar multipliers and $t$\;
+			Increase $b$ by one\;
+			For all $2^j$ dividing $b$ in parallel, search the two trees on $(b-2^j,b]$\;
+			Check candidate leaves and refresh the union of the exact reports\;
+			Mask these leaves in continuing intervals and restart completed intervals\;
+		}
+	}
+	Read all prices and round the flow by Lemma~\ref{lem:pl-round}\;
+	\If{any feasibility, integrality or gap check fails}{\Restart\;}
+	\If{a new arc carries a positive amount}{\Return infeasible\;}
+	Restore the arcs set aside and \Return the integral flow\;
+\end{algorithm2e}
+
+\paragraph{Sketches}
+We recall a useful estimate, also used below to estimate leverage scores.
+For a fixed matrix~$\matr M$ and a vector~$\vect\sigma$ of independent uniform signs, the random variable $\|\matr M\vect\sigma\|_2^2$ has mean $\|\matr M\|_F^2$ and second moment at most $3\|\matr M\|_F^4$.
+Indeed, for each row the fourth moment of its signed sum is at most three times the fourth power of the row norm, by expanding and keeping only even multiplicities.
+Cauchy--Schwarz handles distinct rows.
+By Chebyshev's inequality, averaging a sufficiently large constant number of samples gives relative error at most $1/2$ with probability at least $3/4$.
+The median of $O(\log m)$ independent averages succeeds with probability $1-m^{-a}$ for any fixed~$a$ by adjusting the constant.
+In particular, taking a single row estimates its squared norm from signed sums.
+
+For each of our two trees take $O(\log m)$ independent sign vectors indexed by the leaves and use the same vectors in all copies of that tree.
+Use them to estimate the squared norm of the corresponding change vector restricted to each subtree.
+For every tested interval descend from the root, visiting both children of any internal node whose estimate is at least $\mu^2/2$.
+Check every visited leaf exactly, including whether it was retained.
+When all estimates are accurate the search reaches every large leaf.
+Moreover, every expanded node has squared norm at least $\mu^2/3$.
+At any depth the subtrees are disjoint, so by~\eqref{eq:pl-window} only
+$O(1+\alpha^2 d^2/\mu^2)=\softO(d^2)$
+nodes are visited at that depth.
+The same bound up to logarithms holds for the entire search.
+
+\paragraph{Maintaining the signed sums}
+Consider first a tree with all edges retained.
+At a leaf the value to be sketched is $x_e/\widehat d_e$ in the dual tree and $\widehat d_e s_e/\widehat t$ in the primal tree.
+By~\eqref{eq:pl-prices} it is an affine function of the two endpoint prices.
+For each sign vector store at~$R$ the signed sum below~$R$ as an affine function of $(\vect Y_{C_R},l)$.
+To obtain its coefficients, add the two child expressions, then substitute~\eqref{eq:pl-offset} for the entries in~$F_R$.
+The same substitution works at a leaf.
+The coefficient of $\vect Y_{C_R}$ is computed using the transpose of~$\matr T_R$.
+Thus rebuilding the expressions costs only a logarithmic factor more than rebuilding the original path union.
+Changing~$l$ requires no change to these coefficients.
+
+For each length~$2^j$, maintain two trees for its current interval.
+One stores the prices at its start and the other follows the current prices.
+Initially both share the entire all-edges tree, with their own copy of the scalar~$l$.
+Whenever an edge is refreshed inside the interval, replace its leaf expression by zero in both trees.
+The starting tree keeps its original price maps.
+The current tree uses the same price maps and offsets as the all-edges tree, even on edges whose expressions were set to zero.
+Thus the mask affects only the signed sums.
+On a change copy and recompute just the nodes in the affected path union, sharing all other subtrees.
+When an interval ends, evaluate the two affine expressions at each visited node by carrying the two boundary price vectors down from the roots.
+Their difference is exactly the required signed sum for the masked change vector.
+After all tests and refreshes at that time, start the next interval by sharing the new all-edges tree again.
+Only $O(\log m)$ lengths are live, and keeping all allocated records until the end of the run costs at most the total work.
+
+The reused signs are safe despite the updates.
+Fix all other coins, indexed by construction and update rather than by search order.
+Consider the execution that always returns precisely the leaves satisfying the threshold tests.
+Its intervals, masks and vectors are independent of the signs.
+There are only polynomially many subtrees and intervals in this execution.
+A union bound gives simultaneous accuracy for all their estimates with high probability.
+On that event the actual searches give exactly the same leaves by the explicit leaf checks, so induction couples the two executions.
+
+\paragraph{Work and depth}
+For one interval of length~$d$, the search visits $\softO(d^2)$ nodes.
+By~\eqref{eq:pl-count}, reading the two boundary price vectors there costs $\softO(\sqrt m\,d)$ work.
+Reading the reported edges in the other tree, refreshing their data and changing all active masks obey the same bound.
+A union of several reports can be charged to their individual bounds, since the square root is subadditive.
+All accesses are parallel at each tree depth.
+There are at most $T/d$ completed intervals of length~$d$ over all epochs.
+Summing over the lengths and charging a full $\softO(m)$ rebuild at each epoch gives
+\[
+	\softO(m + T\sqrt m) = \softO(m)
+\]
+work after preprocessing, with polylogarithmic depth per step.
+
+\subsection{Parallel local solves and Schur complements}\label{sec:pl-local}
+
+We give the implementation of Lemma~\ref{lem:pl-local} so that its confidence, output size and precision are explicit even on small regions.
+We follow Sachdeva and Zhao~\cite[Algorithms~1--5 and Section~7 of the preprint]{SachdevaZ23}.
+We split edges once and bound the error separately in each round by matrix concentration.
+This costs some logarithmic factors and permits rounding the conductances after each round.
+In the arithmetic version the rounding can simply be omitted.
+
+\begin{algorithm2e}[htb]
+	\caption{Eliminating vertices of a local Laplacian}\label{alg:local}
+	Protect the ground and requested terminals, and split the edges once into $r$ copies\;
+	\While{some unprotected vertex remains}{
+		Sample a large set $F$ with internal incident weight fraction at most $1/6$\;
+		For an inverse circuit save the diagonal and adjacency blocks and their coupling to the remaining vertices\;
+		\ForEach{edge copy in parallel}{
+			Walk independently from its ends until leaving $F$, aborting on an overlong walk\;
+			Replace the copy by its terminal edge with the series conductance, omitting loops\;
+		}
+		Round conductances when using finite words\;
+	}
+	For a Schur complement return the remaining edges\;
+	For an inverse, combine the saved blocks by elimination and substitution with truncated series, then apply Richardson iteration\;
+\end{algorithm2e}
+
+\begin{proof}[Proof of Lemma~\ref{lem:pl-local}]
+	\emph{Partial elimination.}
+	Restore the ground vertex and always keep it as a terminal.
+	At each round select a constant fraction~$F$ of the remaining vertices designated for elimination, so that at every $v\in F$ at most one sixth of the incident weight leads back into~$F$.
+	Following Lee, Peng and Spielman~\cite[Lemma~5.2]{LeePS15}, sample each eligible vertex independently with probability $1/12$ and discard the sampled vertices violating this bound.
+	Conditional on being sampled, each survives with probability at least $1/2$ by Markov's inequality.
+	The retained fraction has mean at least $1/24$ and is at most one, so it is at least $1/48$ with constant probability.
+	Run $O(\log m)$ independent trials in parallel and check their sizes.
+	There are at most $D=O(\log m)$ rounds for a fixed sufficiently large upper bound~$D$.
+
+	For a requested error $0<\epsilon<1$ let $\eta=\epsilon/(8D)$.
+	Before the first round, split each edge into $r$ equal parallel copies, with $r$ a power of two of order $\eta^{-2}\log m$ with a sufficiently large leading constant.
+	Each round takes one independent sample per current edge copy, so the number of copies never increases.
+	For every copy, start independent weighted random walks from its two ends until each hits a vertex outside~$F$.
+	A walk started outside~$F$ is empty.
+	Join the two walks through the copy to form a walk~$W$ and replace the copy by an edge between the terminal endpoints with conductance
+	\[
+		w(W)=\left(\sum_{e\in W}1/w_e\right)^{-1},
+	\]
+	counting repetitions and omitting loops.
+	Here $w_e$ is the current conductance.
+	By Sachdeva and Zhao~\cite[Algorithm~4 and Lemma~5.1 of the preprint]{SachdevaZ23}, the expected sum of these edge Laplacians is the exact Schur complement~$\matr S$ onto the vertices outside~$F$.
+	We ground the same vertex in all matrices.
+	Every walk stops within $O(\log m)$ steps with high probability by the one-sixth bound.
+	Weighted sampling uses prefix sums and binary search in the incident lists.
+	If only the ground vertex remains the outgoing matrix is empty.
+
+	\emph{Accuracy across rounds.}
+	For endpoints~$i,j$, write $\vect b_{ij}$ for the incidence vector with the ground coordinate omitted.
+	For a current grounded Laplacian~$\matr L$, let
+	\[
+		R_{ij}=\vect b_{ij}\tran\matr L^{-1}\vect b_{ij}
+	\]
+	be the effective resistance.
+	This is unchanged by eliminating vertices other than~$i,j$, by the block inverse formula.
+	The leverage of an edge~$ij$ of weight~$w$ is $wR_{ij}$.
+	Equivalently, it is the least~$a$ such that $w\vect b_{ij}\vect b_{ij}\tran\preceq a\matr L$.
+	Initially all leverages are at most $1/r$.
+	If they are at most~$a$ before a round, the resistance triangle inequality gives
+	\[
+		R_{ij} \le \sum_{e\in W} R_e \le a\sum_{e\in W}1/w_e
+	\]
+	for the endpoints~$i,j$ of a sampled walk.
+	This is the leverage argument of Sachdeva and Zhao~\cite[Lemmas~5.2--5.3 of the preprint]{SachdevaZ23}.
+	Hence every sampled edge matrix is at most $a\matr S$.
+
+	Conjugate the independent sampled matrices by $\matr S^{-1/2}$.
+	Their expectations sum to the identity.
+	As long as $a\le 3/r$, Tropp's matrix Chernoff inequality~\cite[Theorem~1.1]{Tropp12} gives error at most $\eta$ in the spectral comparison with high probability, with any desired polynomial confidence in~$m$.
+	Rounding the sampled weights down, as described below, costs at most another~$\eta$ and only decreases the individual matrices.
+	Thus leverage in the new matrix is at most $e^{2\eta}a$.
+	Induction justifies the premise since $e^{2D\eta}<3$.
+	Comparison errors add under Schur complementation, giving total error at most $2D\eta$.
+
+	In the word implementation round each sampled conductance down to a fixed dyadic grid of sufficiently small inverse-polynomial width~$\Delta$, dropping zeros.
+	Each edge Laplacian changes by at most $2\Delta$ in operator norm.
+	There are polynomially many copies, and the least eigenvalue of any nonempty exact Schur complement of the initial matrix is at least that of the initial matrix.
+	By induction the accumulated comparisons preserve this lower bound up to a constant factor.
+	Consequently a sufficiently small~$\Delta$ gives the claimed error~$\eta$ in every round.
+	All retained weights lie between inverse-polynomial and polynomial bounds.
+	The initial dyadic weights need only have polylogarithmic bit length.
+	Copy splitting is exact, and the rational sum over a walk has polylogarithmic bit length before rounding, since overlong walks cause a restart.
+
+	\emph{A fixed inverse circuit.}
+	Use the construction with $\epsilon=1/10$ and eliminate all vertices except the ground.
+	At each round keep the eliminated block and its off-diagonal block as in~\eqref{eq:pl-elim}--\eqref{eq:pl-back}.
+	With exact block inverses the resulting solve is the inverse of a matrix within $\approx_{1/10}$ of the input, by the completion of squares in Lemma~\ref{lem:pl-projection}.
+	This argument uses only the algebraic identity proved there.
+
+	Every eliminated block has the form $\matr H=\matr D_0-\matr J_0$ with positive diagonal~$\matr D_0$ and $\|\matr D_0^{-1}\matr J_0\|_\infty\le 1/6$ in maximum row-sum norm.
+	Approximate $\matr H^{-1}$ by
+	\[
+		\sum_{i=0}^k (\matr E\matr J_0)^i\matr E ,
+	\]
+	where the diagonal~$\matr E$ is obtained by rounding the entries of $\matr D_0^{-1}$ down to dyadics.
+	For any tolerance~$\xi$ with $\log(1/\xi)=\polylog m$, polylogarithmic~$k$ and bit length suffice for operator error~$\xi$.
+	Indeed the tail in row-sum norm is at most $2\cdot 6^{-k}\|\matr D_0^{-1}\|_\infty$.
+	The infinite sums for $\matr E$ and $\matr D_0^{-1}$ differ by at most $m^{O(1)}\|\matr E-\matr D_0^{-1}\|_\infty$ by subtracting the two fixed-point equations, since both series contract by at least a factor of six per term.
+	Conversion to Euclidean operator norm loses at most a square root of the dimension.
+
+	All $O(D)$ factors have polynomial norm.
+	As in Lemma~\ref{lem:pl-projection}, choosing $\xi=m^{-K(D+1)}$ for a sufficiently large constant~$K$ keeps the total additional inverse error below $1/(10\|\matr L\|_2)$ for the input matrix~$\matr L$.
+	The resulting linear map~$\matr Z$ therefore satisfies
+	\[
+		\|\matr I-\matr L^{1/2}\matr Z\matr L^{1/2}\|_2 < 1/2 .
+	\]
+	Starting at zero, apply the Richardson iteration
+	$\vect x\gets\vect x+\matr Z(\vect b-\matr L\vect x)$
+	for a fixed $O(\log(m/\delta))$ iterations.
+	The error contracts by a factor at least two in the norm $\|\matr L^{1/2}\vect x\|_2$.
+	Since $\|\matr L^{-1}\|_2$ is polynomially bounded, this gives inverse operator error~$\delta$.
+	All matrix products here are applications to vectors.
+	For dyadic inputs the circuit uses only additions and multiplications by fixed dyadic coefficients.
+	Transposing the circuit reverses its operations and sums at fan-outs by binary trees.
+	Both directions take $\softO(s)$ work and polylogarithmic depth.
+
+	\emph{A sparse Schur complement.}
+	Now eliminate only the prescribed vertices with the requested error~$\epsilon$.
+	The output may still have as many edges as the input after splitting.
+	To bound its size by the number of remaining vertices, use effective resistance sampling as in Spielman and Srivastava~\cite[Theorems~1 and~2 in the preprint]{SpielmanS11}.
+	For the resulting grounded matrix $\matr M=\matr W\tran \matr W$, let the rows of~$\matr W$ be $\sqrt{w_e}\vect b_e\tran$.
+	The leverage scores
+	\[
+		a_e = w_e \|\matr W\matr M^{-1}\vect b_e\|_2^2
+		    = w_e \vect b_e\tran \matr M^{-1}\vect b_e
+	\]
+	sum to the dimension~$k$ by taking the trace.
+	Estimate them all to constant factors with $O(\log m)$ independent sign rows times $\matr W\matr M^{-1}$, using the estimate of \secref{pl-search} and the transpose of the inverse circuit just constructed.
+	Use independent signs after constructing this circuit.
+	Inverse-polynomial operator accuracy suffices since
+	$\|\matr W\matr M^{-1}\vect b_e\|_2\ge\|\vect b_e\|_2/\sqrt{\|\matr M\|_2}$.
+	The weight factor is applied after estimating the norm.
+	Replacing each square root in~$\matr W$ by a power of two within a factor two affects all norms by at most the same factor.
+
+	Take $r'=O(k\epsilon^{-2}\log m)$ independent samples with replacement with probabilities $p_e$ proportional to these estimates.
+	Give each sampled edge conductance $w_e/(r'p_e)$.
+	The sum has expectation~$\matr M$.
+	After conjugation by $\matr M^{-1/2}$ each summand has norm $a_e/(r'p_e)=O(k/r')$.
+	Matrix Chernoff gives error at most $\epsilon/4$ with the required confidence.
+	Rounding weights down as above costs at most another $\epsilon/4$.
+	This also works when no vertices require elimination.
+	The total comparison error is below~$\epsilon$, and the result has $\softO(k)$ nonzeros.
+
+	Every stage takes nearly linear work in the original sparsity and polylogarithmic depth.
+	For dyadic inputs the walk and resampling probabilities use ratios of integers with polylogarithmic bit lengths.
+	Indeed a linear circuit of polylogarithmic depth with dyadic coefficients of polylogarithmic length increases the common denominator exponent by at most a polylogarithm, and the same holds for the number of integer bits by bounding each layer's growth.
+	Thus the leverage estimates can be taken as dyadics, using a power of two for the number of samples in each sign average.
+	Draw weighted samples by an exact uniform integer below the sum of the scaled integer weights, using rejection from the next power of two.
+	After $O(\log m)$ unsuccessful draws abandon the trial.
+	All probability estimates follow by coupling to the uncapped draws and taking a union bound over the polynomially many choices.
+\end{proof}
+
+\subsection{Finite precision}\label{sec:pl-bits}
+
+A bound on the condition numbers alone would leave a problem here.
+Recomputing a rounded price from a long sequence of offsets could change which leaves the sketches report.
+We round the \emph{coefficients} of the updates, then evaluate the resulting linear maps and the threshold tests exactly.
+The number of bits depends on the height of the separator tree and the depth of a linear circuit.
+It does not grow by a fresh block of bits at every interior-point step.
+
+\paragraph{Rounding the input to a step}
+Keep the mathematical definitions of $\widehat d_e,\widehat r_e$ in the analysis and choose $\xi=\tau/100$.
+In place of $\widehat d_e$ and $1/\widehat d_e$, use positive dyadics $w_e^y,w_e^z$ with relative errors at most~$\xi$.
+These are the row multipliers in the vertex and face trees.
+Use dyadic approximations to $\widehat r_e$ with absolute error at most~$\xi$ when computing $g_e$, taking the integer power exactly.
+Choose the initial~$t$ to be an integer at least the stated value and at most twice that value.
+At each step choose by a fixed rule a dyadic $t^+$ with $h/2\le 1-t^+/t\le h$.
+A fixed inverse-polynomial mesh suffices because $t$ before stopping is at least $1/(100m)$.
+For every rounded scalar choose a fixed inverse-polynomial grid fine enough for the indicated tolerance, independent of the step number.
+Use a dyadic grounding parameter~$\gamma$ within a factor two of the prescribed value.
+Use powers of two for asymptotically specified tolerances.
+
+A tiny residual could otherwise require an arbitrarily large multiplier for the unnormalized right-hand side.
+Put
+\[
+	\sigma=\max\{\norm{\vect g}_2,(\rho/4)^{p-1}\}
+\]
+and take a positive dyadic~$\lambda$ approximating $\alpha/\sigma$ with relative error at most~$\xi$.
+Use multipliers $-\lambda$ and $t\lambda$ in the face and vertex trees.
+The threshold in $\sigma$ is inverse polynomial since $p=O(\log m)$.
+For the scalar choices above, ordinary bisection and rational comparisons suffice, squaring positive quantities to compare square roots.
+In particular $\widehat r_e$ is the product of a rational and the reciprocal square root of another rational.
+The bounds on the slacks previously proved apply inductively before each step, since the argument uses only feasibility and the residual bound.
+Thus these scalar operations use polynomially bounded magnitudes and need only polylogarithmic bit lengths, provided the incoming prices have such lengths.
+
+\paragraph{Checking the step}
+The modified normalized direction $\vect v=\vect g/\sigma$ has norm at most one.
+When $\|\vect r\|_p\ge\rho/2$, the maximum true coordinate is at least $\rho/3$ in absolute value.
+Its stored approximation exceeds $\rho/4$ in absolute value.
+Hence the extra threshold is inactive, and the proof of Lemma~\ref{lem:pl-center} applies with $11\tau$ instead of $10\tau$ in the error of the stored residual.
+In particular $22\tau/(\rho/3)<0.0007/p$, which still gives the stated bound on the error in the power.
+
+For either incidence matrix the rounded row scaling gives $\matr A'=\matr R\matr A$ with $\|\matr R-\matr I\|_2\le\xi$.
+The orthogonal projections $\matr P,\matr P'$ onto the old and new images satisfy $\|\matr P'-\matr P\|_2\le3\xi$.
+Indeed a unit vector in the old image is within $\xi$ of the new image, and the converse distance is at most $\xi/(1-\xi)$.
+Apply these bounds to the two terms in
+$\matr P-\matr P'=(\matr I-\matr P')\matr P-\matr P'(\matr I-\matr P)$.
+Measuring the update in the old scaling adds a left factor $\matr R^{-1}$.
+Together with the rounding of~$\lambda$ and the $10^{-3}$ projection tolerance, each scaled update differs from its ideal projection step on~$\vect v$ by at most $0.002\alpha$.
+Thus the two individual norm bounds still hold and the bound on their signed sum becomes $0.004\alpha$.
+This leaves the final $0.05\alpha$ error bound unchanged.
+The smaller possible decrease in~$t$ increases the step count by at most a constant factor.
+
+Use the same rounded multipliers $w_e^z,w_e^y$ in the two tests for changes, in place of $1/\widehat d_e,\widehat d_e$.
+Apply the common factor $1/\widehat t$ only when comparing the signed sums for reduced costs, by clearing denominators.
+Use threshold $\tau/(4L)$ instead of $\tau/(2L)$.
+The window bounds become $3\alpha d$ and the accumulated error stays below~$\tau$ in the original scaling.
+Thus the searches give exactly the reports for this modified rule and the independence argument is unchanged.
+
+\paragraph{Exact accumulation}
+By Lemma~\ref{lem:pl-local}, every stored local matrix and linear circuit has dyadic coefficients of polylogarithmic bit length.
+The forward messages and the unit price change of a single step have polylogarithmic bit length, since a path through these computations traverses only polylogarithmically many circuit layers.
+The price vector after any number of steps is the \emph{sum} of the corresponding dyadic price changes, with each change multiplied by its own dyadic step multiplier.
+The denominator bound for each change is uniform in the step number because the row multipliers, scalar multipliers and residuals used in its construction are rounded to fixed grids.
+Each Schur message is also rounded to a fixed grid, so its coefficient length never inherits a growing sequence of denominators from its descendants.
+All changes fit a common grid obtained by taking the largest denominator exponent.
+Adding polynomially many changes increases the integer part by at most $O(\log m)$ bits beyond the maximum individual length.
+This bounds the prices even though we never materialize most of the summands.
+
+Each offset is computed from these prices, a sum of scalar multipliers and the new maps in~\eqref{eq:pl-offset}.
+Consequently it also has polylogarithmic bit length.
+Evaluating a price from the offsets and forming the sketch coefficients by transposition add only a polylogarithmic number of linear circuit layers.
+This closes the induction on bit length because we round the input coefficients afresh at every refresh.
+All comparisons, including the final integral certificate, can therefore be exact.
+Arithmetic on polylogarithmic-bit numbers costs polylogarithmic work and depth on logarithmic-bit words, which preserves the bounds of Theorem~\ref{thm:planar}.
+
+\begin{proof}[Proof of Theorem~\ref{thm:planar}]
+	Build the two hierarchies and initialize all stored values at the feasible midpoint.
+	Alternate~\eqref{eq:pl-step} with the interval tests and refreshes of Section~\ref{sec:pl-search}.
+	The local constructions use fresh independent randomness on their current inputs.
+	Their guarantees thus hold conditional on the previous successful constructions.
+	Apply a union bound to the polynomially many calls in the execution with exact threshold reports, then use the coupling of Section~\ref{sec:pl-search}.
+	With high probability Lemma~\ref{lem:pl-center} applies at every step.
+	The full work and depth bounds follow from the interval accounting, including the final full traversal and rounding.
+	Parallel primitives with concurrent writes can be simulated by sorting the write requests and resolving each group in polylogarithmic depth with polylogarithmic work overhead.
+
+	Cap each trial at the stated work, depth and bit-length budgets, with sufficiently large constants, and stop the trial on any undefined operation or failed check.
+	Restart independently if necessary.
+	An individual discarded candidate in a parallel subroutine counts as a failed check only if no candidate passes.
+	The verified integral optimum of the augmented instance is always sufficient to resolve the original instance.
+	One trial succeeds with high probability, so the expected number of trials is bounded by a constant.
+	Since $m=\Theta(n)$, the resulting work is $\softO(n)$ and the depth is $\softO(\sqrt n)$, both in expectation and with high probability.
+\end{proof}

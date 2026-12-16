@@ -1,0 +1,621 @@
+% One static system of coordinates for a complete refinement
+\subsection{Randomized refinement with fixed cuts}\label{sec:random}
+
+Can we use just one family of cuts to reduce the error from $G$ to $G/4$?
+If we test the current gradient on a family built for the initial weights, an arc whose weight has grown may cause trouble.
+Instead, we use the family to express the unknown price change.
+We need this representation only in the proof.
+The algorithm works with individual coordinates and need never decide which cut is best.
+
+\begin{theorem}\label{thm:random}
+	Let $h=\log_2 N$, with $N$ a sufficiently large power of two polynomial in the input size and large enough to cover the weight range in Lemma~\ref{lem:coords}.
+	Assume the initial amounts and their reciprocals are polynomially bounded.
+	Given $\vect P_0$ with $J(\vect P_0)\le G\le D$ and $G=D/4^j$ for an integer $0\le j=O(\log N)$, one randomized refinement takes $\softO(D)$ operations.
+	Except with probability at most $h^{-6}$, it returns prices with positive denominators and error at most $G/4$.
+\end{theorem}
+
+We adapt Wice's method~\cite[Sections~3--5]{Wice26}.
+There are two points in cut coordinates.
+One determines the actual prices.
+The other accumulates changes suggested by earlier derivatives.
+We move the first point a little toward the second before changing a single cut coordinate.
+To see the difficulty, imagine that these two points give very different drops on one sensitive arc.
+Even the small movement toward the second point could quickly make the stored derivative obsolete.
+
+Wice takes a second kind of step on a randomly chosen arc.
+It refreshes the derivative and, when needed, reduces the absolute drop at the second point.
+We retain this step.
+We make two changes to the updates.
+We keep the interpolation fraction fixed and use the stored derivative directly, omitting the sample that corrects it in Wice's Algorithm~2.
+The resulting bias will enter the proof explicitly.
+
+\subsubsection{The same tests as coordinates}
+There is a second, useful interpretation.
+Given prices on the terminals, extend every upper level set separately by a cheapest tree cut.
+Add their indicators with the original gap coefficients, including the constant.
+The resulting tree prices agree with the given prices, and their weighted total variation is at most $A$ times that on the graph, by the triangle inequality.
+Each price is its root value plus the sum of differences on its root path.
+This proves the coordinate bound below for trees.
+The randomized algorithm will use the stronger polylogarithmic guarantee of Wice's static construction.
+
+\begin{lemma}[Static coordinates, Wice~{\cite[Lemma 3.2 and Appendices A--B]{Wice26}}]\label{lem:coords}
+	On a connected graph of size $O(D)$ with positive polynomially bounded weights and reciprocals, one can construct sets~$S_i$ of weights $W_i=c(S_i)>0$ in $O(D\polylog N)$ operations.
+	Each vertex belongs to and each edge crosses only $\polylog N$ listed sets, given explicitly in both directions.
+	Except with probability at most $N^{-5}$ every price vector admits a representation
+	\[
+		\vect P=c_0\onesvec+\sum_i(y_i/W_i)\ind_{S_i},
+		\qquad \norm{\vect y}_1\le A_{\rm rnd}\sum_{e=uv}l_e|P_v-P_u|,
+	\]
+	where $A_{\rm rnd}=\polylog N$.
+\end{lemma}
+
+Keep the outer $N$ fixed.
+For the weights in \secref{outer} use $N^{32}$ as the size bound internal to the coordinate construction, absorbing the change in logarithms into its constants.
+To use the dyadic version of the lemma, round weights up within a factor two and then recompute $W_i$ with the true weights.
+Rescale each coefficient to keep $y_i/W_i$ unchanged.
+This loses at most a factor two.
+There are at most $D\polylog N$ nonempty sets up to a constant factor.
+
+
+\subsubsection{Two points in cut coordinates}
+
+Apply Lemma~\ref{lem:coords} to the initial amounts $a_e$ and fix a successful family of cuts $S_i$ of quality~$A_{\rm rnd}$.
+Use $W_i=\sum_{e\in\delta(S_i)}a_e$.
+Pad the family if necessary to at least $D$ coordinates with zero columns.
+Write $n_c$ for the resulting number of coordinates.
+Up to an additive constant put
+\[
+	\vect P(\vect v)=\vect P_0+\sum_i \frac{v_i}{W_i}\ind_{S_i},
+	\qquad \vect p(\vect v)=\matr M\vect v,\qquad
+	M_{ei}=\frac{a_e\col e\tran\ind_{S_i}}{W_i},
+\]
+omitting padding in the first formula.
+Each nonzero column has absolute sum one.
+Each row has only polylogarithmically many nonzero entries, so we can read any one drop cheaply.
+
+Keep $t=\sqrt{G/D}$ and take $\sigma=2^{-12}h^{-8}$ in this section.
+For the comparison prices $\vect U=\sigma\vect P_0+(1-\sigma)\vect Y$, there are coordinates $\vect v_*$ with
+\[
+	\vect P(\vect v_*)=\vect U,\qquad
+	\matr M\vect v_*=\vect u=(1-\sigma)\vect q,\qquad
+	\norm{\vect v_*}_1\le A_{\rm rnd}\norm{\vect q}_1\le RDt,
+\]
+where $R=4\max\{1,A_{\rm rnd}\}$.
+Indeed $\sum_e q_e^2/(1-q_e)\le G$ implies
+$\norm{\vect q}_1^2\le G(D+\norm{\vect q}_1)$ by Cauchy--Schwarz.
+
+Use the same penalty $Z$ near the pole, with $w=1+Z'$ and $\kappa=128h/\sigma$.
+Thus $w(p)$ interpolates the powers of two at integer values of $\kappa[p-1+\sigma]_+$.
+The extra clipped quadratic of the layered algorithm is no longer needed.
+Let
+\[
+	f(\vect v)=V(\vect P(\vect v))+\sum_e Z(p_e(\vect v)),
+	\qquad V_*=V(\vect Y),\qquad J_{\vect v}=J(\vect P(\vect v)).
+\]
+Write $\vect g=\nabla f(\vect y)$ at a trial point~$\vect y$.
+By \eqref{eq:shift} and $u_e<1-\sigma$,
+\begin{equation}\label{eq:random-shift}
+	\vect g\tran(\vect y-\vect v_*)\ge (1-\sigma)J_{\vect y}-\sigma G+\mathcal W,
+	\qquad
+	\mathcal W=\sum_e Z'(p_e(\vect y))\,|p_e(\vect y)-u_e|.
+\end{equation}
+
+% Only the derivative of the mirror function is needed by the algorithm.
+\paragraph{The mirror point}
+Recall the relative entropy calculation in \secref{weights}.
+A price coordinate can now be negative, so we cannot directly take its logarithm.
+We want a distance that grows like relative entropy for large magnitudes but still permits small additive changes near zero.
+We use the piecewise quadratic version below because its derivative and inverse use elementary operations.
+
+Call the first point $\vect x$ and the second, the \emph{mirror point}, $\vect z$.
+We will add increments to $\nabla\Phi(\vect z)$ for a separable convex function~$\Phi$.
+Given a gradient increment, we recover the new $\vect z$ by inverting $\nabla\Phi$ separately in each coordinate.
+We need a function that grows much more slowly than a quadratic.
+Indeed, one entry of $\vect v_*$ could be as large as $RDt$, whose square is $R^2DG$.
+We want the initial distance to be only $\softO(G)$.
+
+Here is a piecewise quadratic version of Wice's choice.
+Set $\Phi(\vect z)=\sum_i\varphi(z_i)$, with $\varphi(0)=\varphi'(0)=0$ and continuous derivative given by
+\[
+	\varphi''(s)=2^{-k}\quad\text{for}\quad
+	2^k\le 1+|s|/t<2^{k+1}
+\]
+away from the breakpoints.
+On the positive half-line the derivative rises by~$t$ on each interval.
+It is odd, so both $\varphi'$ and its inverse are easy to compute.
+Put $\mu_i=1+|z_i|/t$ and define the distance
+\[
+	B_\Phi(\vect v_*,\vect z)=
+	\Phi(\vect v_*)-\Phi(\vect z)-\nabla\Phi(\vect z)\tran(\vect v_*-\vect z).
+\]
+This nonnegative quantity is the error of the tangent plane at~$\vect z$ when evaluated at~$\vect v_*$.
+
+We record two bounds on this distance.
+The curvature of $\varphi$ lies between one and two times that of
+$\chi(s)=t^2[(1+|s|/t)\ln(1+|s|/t)-|s|/t]$.
+Integrating twice gives the same comparison of tangent errors.
+Hence
+\begin{align}
+	B_\Phi(\vect v_*,\zerovec)&\le 2Rt^2D\ln(1+RD),\label{eq:random-start}\\
+	B_\Phi(\vect v_*,\vect z)&\ge t^2\left(\tfrac12\sum_i\mu_i-n_c-RD\right).\label{eq:random-radius}
+\end{align}
+For the latter bound, the tangent error of $\chi$ in coordinate~$i$, divided by $t^2$, is smallest for matching signs.
+Writing $a=1+|v_{*,i}|/t$, this minimum is $\mu_i-a-a\ln(\mu_i/a)\ge\mu_i/2-a$.
+
+If $\nabla\Phi(\vect z')=\nabla\Phi(\vect z)+\vect \omega$ and $\norm{\vect \omega}_\infty\le t/2$, then
+\begin{equation}\label{eq:random-mirror}
+	B_\Phi(\vect v_*,\vect z')-B_\Phi(\vect v_*,\vect z)
+	\le \vect \omega\tran(\vect z-\vect v_*)+2\sum_i\mu_i \omega_i^2 .
+\end{equation}
+To check this, add $s\vect \omega$ for $0\le s\le1$ and denote the resulting point by $\vect z(s)$.
+The derivative of the distance with respect to $s$ is $\vect \omega\tran(\vect z(s)-\vect v_*)$.
+The inverse slope in coordinate~$i$ is at most $1+|z_i(s)|/t\le 2\mu_i$, since the logarithm of this last scale changes by at most $|\omega_i|/t$.
+Integrate once more.
+
+\paragraph{The role of interpolation}
+Use the potential
+\[
+	\mathcal P=f(\vect x)-V_*+B_\Phi(\vect v_*,\vect z).
+\]
+Suppose the mean increment to $\nabla\Phi(\vect z)$ were $-\alpha\vect g$.
+The linear term in \eqref{eq:random-mirror} would involve $\vect z-\vect v_*$, whereas \eqref{eq:random-shift} needs $\vect y-\vect v_*$.
+Choose the trial point by linear coupling~\cite{Allen-ZhuO17,Wice26},
+\[
+	\vect y=\frac{\vect x+\alpha\vect z}{1+\alpha}.
+\]
+Convexity and $\vect y-\vect x=\alpha(\vect z-\vect y)$ give exactly the cancellation we need,
+\begin{equation}\label{eq:random-couple}
+	f(\vect y)-f(\vect x)-\alpha\vect g\tran(\vect z-\vect v_*)
+	\le -\alpha\vect g\tran(\vect y-\vect v_*).
+\end{equation}
+The gradient on the right is for analysis only.
+The algorithm never evaluates a flow at~$\vect z$.
+The drops there can lie outside the domain of~$f$.
+
+\subsubsection{Two random choices}
+
+Write $p_e^0$ for the stored value of $p_e(\vect x)$ at the last refresh of arc~$e$.
+Set $w_e=w(p_e^0)$ and call the arc \emph{active} if $p_e^0\ge1/2$.
+For $j(p)=1/(1-p)$, maintain
+\[
+	\bar g_i=\frac{(\matr B\vect a-\vect d)(S_i)}{W_i}
+	+\sum_e M_{ei}\big(j(p_e^0)-1+Z'(p_e^0)\big)
+\]
+with zero on padding.
+Replacing $p_e^0$ by $p_e(\vect y)$ gives $g_i$.
+Such a table of derivatives is familiar from SAG and SAGA~\cite{SchmidtRB17,DefazioBL14}.
+A refresh changes just the entries for the cuts crossed by one arc.
+
+We give coordinate~$i$ an inverse step size~$\ell_i$ and arc~$e$ a sampling weight~$r_e$.
+The parameter $K$ below is a sufficiently large polylogarithm.
+Set
+\begin{align}
+	b_i&=\sum_e |M_{ei}|w_e,
+	&\ell_i&=K^{10}(1+\mu_i+b_i+|\bar g_i|/t),
+	&L&=\sum_i\ell_i,\label{eq:random-ell}\\
+	r_e&=w_e+\sum_i |M_{ei}|\mu_i .
+	&&&\label{eq:random-r}
+\end{align}
+Large $\ell_i$ makes a coordinate more likely to be chosen and shortens its step by the same factor.
+In $r_e$ the first term favors sensitive arcs.
+The second term favors arcs on which interpolation could have a large effect, since $|p_e(\vect z)|\le t r_e$.
+
+We choose conservative powers of $K$ so the estimates below hold simultaneously.
+Choose integers
+\[
+	H_0=\lceil 1+2R\ln(1+RD)\rceil,\qquad
+	H=\lceil H_0/\sigma\rceil,\qquad
+	K=\left\lceil 2^{20}(H+\kappa+R+s_M+n_c/D+1)^{10}\right\rceil,
+\]
+where $s_M$ bounds the number of nonzeros in a row of~$\matr M$.
+A larger $H_0$ obtained from binary lengths suffices.
+Put $\gamma=K^{-32}$, $\alpha=\gamma/D$, and $T_0=H/\alpha=\softO(D)$.
+
+\figref{random-choices} shows the two possible moves of \algref{random}.
+On heads we move from $\vect y$ and $\vect z$ along the same coordinate.
+On tails only the mirror point can move, possibly in several coordinates.
+
+\begin{figure}[htb]
+	\centering
+	\begin{tikzpicture}[drawing]
+		\begin{scope}[xshift=-3.55cm]
+			\node at (0,1.75) {Heads, in cut coordinates};
+			\draw[faint,dashed] (-2.35,-.65) -- (2.35,.85);
+			\draw[arcflow] (-2.35,-.65) -- (-.94,-.2);
+			\draw[change,-{Stealth}] (-.94,-.2) -- (-.94,-1.15);
+			\draw[change,-{Stealth}] (2.35,.85) -- (2.35,-.70);
+			\fill[network] (-2.35,-.65) circle (2pt) node[above left] {$\vect x$};
+			\fill[network] (-.94,-.2) circle (2pt) node[above] {$\vect y$};
+			\fill[network] (2.35,.85) circle (2pt) node[left] {$\vect z$};
+			\node[change,right] at (-.94,-1.15) {$\vect x'$};
+			\node[change,left] at (2.35,-.70) {$\vect z'$};
+		\end{scope}
+		\draw[faint,thin] (0,-1.4) -- (0,2);
+		\begin{scope}[xshift=3.55cm]
+			\node at (0,1.75) {Tails, on one active arc};
+			\draw[faint,->] (-2.85,0) -- (2.8,0);
+			\draw[faint] (1.45,-.08) -- (1.45,.08) node[above] {$0$};
+			\draw[change,-{Stealth}] (-2.25,0) -- (-.5,0);
+			\fill[network] (-2.25,0) circle (2pt) node[above] {$p_e(\vect z)$};
+			\fill[network] (2.05,0) circle (2pt) node[below] {$p_e(\vect x)$};
+			\node[change,below] at (-.5,0) {$p_e(\vect z')$};
+		\end{scope}
+	\end{tikzpicture}
+	\caption{A step on heads uses one cut.
+		On tails the drop at the mirror point can be far below zero even when the main drop is near one.
+		The mirror update then increases this drop toward zero.
+		Both panels exaggerate the step lengths.}
+	\label{fig:random-choices}
+\end{figure}
+
+\begin{algorithm2e}[htb]
+	\caption{A refinement using stored derivatives}\label{alg:random}
+	Set $\vect x=\vect z=\zerovec$ and refresh all arcs\;
+	Choose $k_*$ uniformly from $\{1,\ldots,T_0\}$, independently of the updates\;
+	\For{$k=1,\ldots,T_0$}{
+		Define $\vect y=(\vect x+\alpha\vect z)/(1+\alpha)$ implicitly\;
+		\If{$k=k_*$}{Save $\vect P(\vect y)$\;}
+		\eIf{a fair coin comes up heads}{
+			Draw $i$ with probability $\ell_i/L$ and set $a=-\bar g_i/\ell_i$\;
+			Set $\vect x\gets\vect y+a\vect e_i$ and add $\alpha La\vect e_i$ to $\nabla\Phi(\vect z)$\;
+		}{
+			Draw $e$ with probability $r_e/(KD)$, taking no arc with the remaining probability\;
+			\If{an arc $e$ was drawn}{
+				\If{$e$ is active and $|p_e(\vect z)|\ge4$}{
+					Add $-\gamma w_e p_e(\vect z)\matr M_{e,:}\tran/r_e^2$ to $\nabla\Phi(\vect z)$\;
+				}
+				Refresh $e$ at $\vect x$\;
+			}
+		}
+		Refresh all other arcs due at the new $\vect x$ and update the sampling weights\;
+	}
+	\Return the saved prices\;
+\end{algorithm2e}
+
+The pseudocode uses the values at the start of the iteration for both updates.
+Here $\vect e_i$ denotes a unit vector and $\matr M_{e,:}$ is the row indexed by~$e$.
+The refresh schedule will guarantee two bounds at the start of each iteration,
+\begin{equation}\label{eq:random-fresh}
+	|p_e(\vect x)-p_e^0|\le\gamma t,\qquad
+	\sum_{\text{steps since refresh}} |M_{ei}a|
+	\le \gamma t/\sqrt{w_e}.
+\end{equation}
+The sum in the second bound counts just the final move from $\vect y$ on heads, with $i$ and $a$ taken from each such iteration.
+We will see why those require a separate calculation.
+
+% Estimates valid through the first exceptional step
+\subsubsection{Bounding the motion of the two points}
+
+On heads let $I=\ell_i a^2$ be the cost of the coordinate step and on tails let $I=0$.
+In the analysis freeze the process after the first iteration that makes either $\mathcal P>HG$ or the cumulative cost exceed $HG$.
+Call the iterations through that one \emph{admitted}.
+The algorithm does not know $\mathcal P$.
+We will give it a work limit that suffices whenever the analytical process does not freeze.
+
+At the beginning of an admitted iteration, \eqref{eq:random-radius} gives $\sum_i\mu_i\le KD$ and $\norm{\vect z}_1\le KDt$.
+The norm of $\vect x$ is bounded by the largest preceding norm of $\vect z$ plus the total length of the coordinate steps.
+By Cauchy--Schwarz,
+\[
+	\norm{\vect x}_1\le KDt+\sqrt{T_0 HG/K^{10}}\le K^{13}Dt,\qquad
+	\norm{\vect y-\vect x}_1\le K^{-18}t.
+\]
+These estimates use $T_0=HK^{32}D$, $H\le K$ and the definition of~$\vect y$.
+\begin{lemma}\label{lem:random-local}
+	In every admitted iteration the trial prices are in the domain.
+	Write $\Delta_e$ for the change in $j+Z'$ from $p_e^0$ to $p_e(\vect y)$.
+	Then
+	\begin{gather}
+		\sum_{\rm active} w_e\le KG,\qquad
+		\sum_e r_e\le KD,\qquad
+		K^{10}D\le L\le K^{11}D,\qquad
+		|\Delta_e|\le K^{-16}w_e t. \label{eq:random-bounds}
+	\end{gather}
+	Every proposed coordinate step has $|a|\le K^{-10}t$, stays in the domain, and satisfies
+	\begin{equation}\label{eq:random-smooth}
+		f(\vect y+a\vect e_i)\le f(\vect y)+g_i a+\ell_i a^2/2.
+	\end{equation}
+\end{lemma}
+\begin{proof}
+	The step length follows from \eqref{eq:random-ell}.
+	Each drop at $\vect x$ is below $1-\sigma/2$, since $Z(1-\sigma/2)>HG$ by integrating over the preceding $1/\kappa$.
+	Here $H$ and $\kappa$ are polylogarithmic and $2^{\kappa\sigma/2}=N^{64}$.
+	By the column bound, the drops change by at most $K^{-18}t$ in the interpolation and $K^{-10}t$ during the step.
+	Together with \eqref{eq:random-fresh} this keeps them below $1-\sigma/4$.
+	Since $\ln w$ has slope at most $\kappa$, the actual values of $w$ stay between $w_e/2$ and $2w_e$.
+	Thus $j+Z'$ has slope at most $(16/\sigma^2+2\kappa)w_e\le K w_e$ where differentiable.
+	This proves the bound on $\Delta_e$.
+	The curvature in coordinate~$i$ is at most $K\sum_e M_{ei}^2w_e\le K b_i\le\ell_i$, proving \eqref{eq:random-smooth}.
+
+	An active arc has $p_e(\vect x)\ge1/4$.
+	If $q_e\ge1/8$ it contributes at least $1/56$ to the initial error.
+	Otherwise $s_e=(1-p_e(\vect x))/(1-q_e)\le6/7$ and it contributes at least $\phi(6/7)>1/100$ to the current objective gap.
+	Thus there are at most $200HG$ active arcs.
+	Integrating over an interval of length $1/\kappa$ gives $w(p)\le4+4\kappa Z(p)$.
+	Consequently
+	\[
+		\sum_{\rm active}w_e\le(1600+8\kappa)HG .
+	\]
+	Inactive arcs have $w_e=1$.
+	Using \eqref{eq:random-radius} in its original form gives
+	$\sum_i\mu_i\le 2(H+R)D+2n_c$.
+	The column sums now give the required bound on $\sum_e r_e$.
+
+	To bound $L$ it remains to bound the stored gradient.
+	At $\vect x$ write $p=p_e(\vect x)$ and $s=(1-p)/(1-q_e)$.
+	Since $\phi(s)\ge(s-1)^2/(2\max\{1,s\})$ by integration,
+	\[
+		|j(p)-j(q_e)|=\frac{|s-1|}{1-p}
+		\le\frac{2}{\sigma}\sqrt{2\phi(s)(1+s)} .
+	\]
+	We have $s\le 2+2\phi(s)$ since $\ln s\le s/2$.
+	Summing by Cauchy--Schwarz gives an upper bound
+	$(2/\sigma)\sqrt{2HG(3D+2HG)}$.
+	Replacing $p$ by $p_e^0$ costs at most $16D\gamma t/\sigma^2$ in total.
+	Since $\matr B\vect X(\vect Y)=\vect d$, the stored gradient is $\matr M\tran$ applied to the vector of entries $j(p_e^0)-j(q_e)+w_e-1$.
+	Each row has absolute sum at most~$s_M$.
+	These bounds and $G\le Dt$ give
+	\[
+		\norm{\bar{\vect g}}_1/t+\sum_i b_i+\sum_i\mu_i+n_c\le KD ,
+	\]
+	using $\sum_i b_i\le s_M\sum_e w_e$ and the definition of~$K$.
+	The lower bound on $L$ uses $n_c\ge D$.
+\end{proof}
+
+\subsubsection{Progress in a single step}
+
+In the next two subsections all expectations condition on the history at the start of an admitted iteration.
+We use $\mathbb E_{\rm heads}$ and $\mathbb E_{\rm tails}$ when we also condition on the respective outcomes of the coin.
+Let $\vect\Delta$ collect the changes $\Delta_e$ and put $\vect \varepsilon=\vect g-\bar{\vect g}=\matr M\tran\vect\Delta$.
+Collect the two errors caused by using old derivatives in
+\[
+	\mathcal E=
+	\frac{\norm{\vect \varepsilon}_2^2}{L}
+	+\alpha\sum_e |\Delta_e|\,|p_e(\vect z)-u_e| .
+\]
+The first accounts for using an old derivative in the coordinate step.
+The second bounds the bias in the mirror step.
+
+\paragraph{Heads}
+Substituting $a=-\bar g_i/\ell_i$ in~\eqref{eq:random-smooth} and completing a square gives
+\[
+	f(\vect x')\le f(\vect y)-I/4+(g_i-\bar g_i)^2/\ell_i .
+\]
+The mean increment to $\nabla\Phi(\vect z)$ is $-\alpha\bar{\vect g}$.
+The actual increment has magnitude at most $\alpha L|a|\le t/2$.
+The quadratic term of \eqref{eq:random-mirror} is at most $2(\alpha L)^2 I\le I/8$, since $\mu_i\le\ell_i$.
+Combining \eqref{eq:random-couple} and \eqref{eq:random-shift}, and averaging with probabilities $\ell_i/L$, gives
+\begin{equation}\label{eq:random-heads}
+	\mathbb E_{\rm heads}[\mathcal P'-\mathcal P+I/8]
+	\le -\alpha\big((1-\sigma)J_{\vect y}+\mathcal W-\sigma G\big)+\mathcal E .
+\end{equation}
+Indeed, the extra linear term is $\alpha\vect \varepsilon\tran(\vect z-\vect v_*)$.
+
+\paragraph{Tails}
+The troublesome arcs are those that are active and have $|p_e(\vect z)|\ge4$.
+Let $E_+$ denote their set and define
+\[
+	\mathcal Q=\sum_{e\in E_+}\frac{w_e}{r_e}p_e(\vect z)^2 .
+\]
+On these arcs the mirror update pushes the drop toward zero.
+For an arc selected in $E_+$, put $z=p_e(\vect z)$.
+The increment to the mirror gradient has maximum entry at most $\gamma t$, since $|z|\le tr_e$.
+Also $\sum_i\mu_i M_{ei}^2\le r_e$.
+By the inverse slope bound in the proof of~\eqref{eq:random-mirror}, the individual coordinate changes reduce this signed drop in absolute value by at most $2\gamma w_e|z|/r_e$ in total, so it cannot overshoot zero.
+Thus \eqref{eq:random-mirror} bounds the change in $\mathcal P$ by
+\[
+	-\frac{\gamma w_e}{r_e^2}z(z-u_e)
+	+2\gamma^2\frac{w_e^2 z^2}{r_e^3}.
+\]
+For $z\ge4$ we have $zu_e\le z^2/4$.
+For $z\le-4$ we have $zu_e\le tr_e[-u_e]_+$.
+The latter product can be large when the comparison drop is also very negative.
+But on an active arc $p=p_e(\vect y)\ge1/3$.
+For $u_e<0$ we have
+$(p-q_e)(j(p)-j(q_e))\ge |u_e|/2$.
+Since $w_e\le2(1+Z'(p))$, this gives
+\[
+	\sum_{\rm active}w_e[-u_e]_+\le4J_{\vect y}+2\mathcal W.
+\]
+Averaging with probabilities $r_e/(KD)$, using $\alpha=\gamma/D$ and $t\le1$, proves
+\begin{equation}\label{eq:random-tails}
+	\mathbb E_{\rm tails}[\mathcal P'-\mathcal P]
+	\le \frac{\alpha}{K}\big(-\mathcal Q/2+4J_{\vect y}+2\mathcal W\big).
+\end{equation}
+
+% The refresh analysis keeps the signed mirror drop intact.
+\subsubsection{Paying for old derivatives}
+
+The uniform estimate $|\Delta_e|\le K^{-16}w_et$ from Lemma~\ref{lem:random-local} is too crude to square.
+It would require a bound on the sum of $w_e^2$.
+We have only a bound on the sum of $w_e$.
+The stricter deadline for coordinate steps in~\eqref{eq:random-fresh} takes care of this difference for those steps.
+For interpolation we use the probability of a refresh.
+
+Let $\tau_e$ be the cumulative absolute change in the drop from committed interpolations since the last refresh.
+Only heads commit an interpolation.
+This counter is for analysis only.
+For the current iteration put
+\[
+	\lambda_e=|p_e(\vect z)-p_e(\vect x)|,\qquad
+	d_e^+=\tau_e+\alpha\lambda_e,\qquad
+	\mathcal S=\sum_{\rm active} w_e r_e (d_e^+)^2 .
+\]
+The quantity $d_e^+$ bounds the counter after including the current trial interpolation, even on tails.
+For active arcs the slope and the second bound of \eqref{eq:random-fresh} give
+\begin{equation}\label{eq:random-delta}
+	|\Delta_e|\le K\gamma\sqrt{w_e}\,t+K w_e d_e^+ .
+\end{equation}
+
+\begin{lemma}\label{lem:random-bias}
+	At the start of an admitted iteration,
+	\[
+		\mathcal E\le
+		\alpha K^{-6}(G+\mathcal W)
+		+\alpha K^{-3}\mathcal Q+\frac{\mathcal S}{K^5D}.
+	\]
+\end{lemma}
+\begin{proof}
+	For inactive arcs use $|\Delta_e|\le K^{-16}t$.
+	Squaring~\eqref{eq:random-delta} on active arcs and using $r_e\ge w_e$ gives
+	\[
+		\sum_e\Delta_e^2\le K^{-31}G+K^3\mathcal S.
+	\]
+	The column sums and Cauchy--Schwarz give
+	$\norm{\matr M\tran\vect\Delta}_2^2\le s_M\sum_e\Delta_e^2$.
+	Division by $L\ge K^{10}D$ bounds the first part of $\mathcal E$ by
+	$\alpha K^{-8}G+\mathcal S/(K^6D)$.
+
+	For the bias first handle $|u_e|$ on all arcs and $|p_e(\vect z)|$ outside $E_+$.
+	Here
+	\[
+		\sum_e w_e |u_e|\le 2\norm{\vect u}_1+2\mathcal W+4KG,\qquad
+		\sum_{e\notin E_+}w_e |p_e(\vect z)|
+		\le\norm{\vect z}_1+4KG .
+	\]
+	The first uses $|u_e|\le|p_e(\vect y)-u_e|+1$ on active arcs and the factor-two comparison of $w_e$ with $w(p_e(\vect y))$.
+	The second uses the column sums on inactive arcs.
+	Multiplying by $K^{-16}t$ suffices for both sums by~\eqref{eq:random-bounds}.
+
+	On $E_+$ use \eqref{eq:random-delta} again.
+	Writing $z=p_e(\vect z)$, the inequality $2ab\le a^2+b^2$ gives
+	\begin{align*}
+		K\gamma\sqrt{w_e}\,t|z|
+		&\le K\gamma\big(r_et^2+(w_e/r_e)z^2\big),\\
+		K w_e d_e^+|z|
+		&\le K^{-4}(w_e/r_e)z^2+K^6 w_e r_e(d_e^+)^2 .
+	\end{align*}
+	Thus the large drops cost at most $K^{-3}\mathcal Q+K^6\mathcal S+K^2\gamma G$ before multiplying by~$\alpha$.
+	Summing the bounds proves the lemma.
+\end{proof}
+
+\paragraph{The price of waiting for a refresh}
+Include the quantity $\mathcal R=\sum_{\rm active}w_e\tau_e^2$ in the potential.
+With probability at least $\theta_e=r_e/(2KD)$ the arc is refreshed and its counter becomes zero.
+Otherwise its weight and activity are unchanged and the counter grows by at most $\alpha\lambda_e$.
+For $0<\theta\le1$,
+\[
+	(1-\theta)(s+b)^2-s^2
+	\le -\tfrac12\theta(s+b)^2+2b^2/\theta
+\]
+by completing a square.
+Applying this with $b=\alpha\lambda_e$ yields
+\begin{align}
+	\mathbb E[\mathcal R'-\mathcal R]
+	&\le-\frac{\mathcal S}{4KD}
+	+4KD\alpha^2\sum_{\rm active}(w_e/r_e)\lambda_e^2 \notag\\
+	&\le-\frac{\mathcal S}{4KD}+\alpha K^{-27}(G+\mathcal Q).\label{eq:random-reset}
+\end{align}
+Indeed $0<p_e(\vect x)<1$ on active arcs.
+Off $E_+$ we can use $\lambda_e\le5$ and the active count, and on $E_+$ we have $\lambda_e^2\le2p_e(\vect z)^2$.
+
+Now average \eqref{eq:random-heads} and \eqref{eq:random-tails} and add \eqref{eq:random-reset}.
+The refreshes cover the $\mathcal S$ term in Lemma~\ref{lem:random-bias}.
+The mirror change on tails covers both costs involving $\mathcal Q$.
+The $\mathcal W$ term on heads absorbs the remaining dependence on large weights.
+Since $K^{-6}\le\sigma$, we obtain
+\begin{equation}\label{eq:random-final}
+	\mathbb E\big[\mathcal P'-\mathcal P+\mathcal R'-\mathcal R+I/16\big]
+	+\tfrac14\alpha J_{\vect y}\le 2\sigma\alpha G .
+\end{equation}
+
+\subsubsection{Success probability and running time}
+
+Initially $\mathcal R=0$ and $\mathcal P\le H_0G$ by \eqref{eq:random-start}.
+At the start of an iteration we already know, for purposes of analysis, whether it is admitted.
+Thus summing \eqref{eq:random-final} for the stopped process gives
+\[
+	\mathbb E\left[\mathcal P_{\rm end}
+	+\sum_{\rm admitted}\left(I/16+\alpha J_{\vect y}/4\right)\right]
+	\le (H_0+2\sigma\alpha T_0)G\le 3\sigma HG.
+\]
+If a stopping bound fails, the quantity inside the expectation is at least $HG/16$.
+The probability of this event is at most $48\sigma$.
+The saved index is independent of the stopped process.
+Consequently the probability that all iterations are admitted but the saved point has error above $G/4$ is at most
+\[
+	\frac{4}{T_0 G}\,\mathbb E\sum_{\rm admitted} J_{\vect y}
+	\le 48\sigma .
+\]
+This is the benefit of the fixed weight in~\eqref{eq:random-couple}.
+We control the error directly at a uniformly random iteration, including the early ones.
+
+\paragraph{Sampling without reading a column}
+Store cumulative weights in balanced binary trees.
+A cut draw uses the $\ell_i$.
+For an arc draw use leaves of weight $w_e$ for individual arcs, leaves of weight $\mu_i$ for nonzero columns, and a dummy leaf bringing the sum to~$KD$.
+If a column is selected, draw an arc with the fixed probabilities $|M_{ei}|$ in that column.
+These probabilities sum to one.
+Thus arc~$e$ has exactly the required probability $r_e/(KD)$, even after a change to $\mu_i$ affecting a dense column.
+Only for the selected arc do we need to compute $r_e$.
+A refresh reads a short row, updates the stored gradient and the $b_i$ on that row, and changes the corresponding sampling weights.
+Each mirror update changes just one coordinate or one short row of coordinates.
+The mirror map and its inverse take polylogarithmic time by scanning their dyadic intervals, since $\mu_i\le KD$ and a step changes it by at most a factor two.
+The formula for $w$ also has only $O(h)$ pieces below the pole.
+Saving the prices once takes $\softO(D)$ work by the vertex membership lists.
+
+\paragraph{Two clocks per coordinate}
+We implement \eqref{eq:random-fresh} by Wice's two clocks~\cite[Section~5.1.2]{Wice26}.
+One adds the absolute change of $x_i$ in each iteration.
+The other adds only $|a|$ when the coordinate step selects~$i$.
+The clocks can differ even if that step exactly cancels the interpolation.
+
+When we refresh $e$, set deadlines on both clocks of each incident coordinate~$i$.
+The distances above their current readings are, respectively,
+\[
+	\frac{\gamma t}{s_M|M_{ei}|},\qquad
+	\frac{\gamma t}{s_M|M_{ei}|\sqrt{w_e}}.
+\]
+A power of two above $\sqrt{w_e}$ within a factor two works as well.
+After each iteration refresh every arc with at least one deadline reached.
+Deduplicate simultaneous reports, including the sampled arc if any, and replace all deadlines of each reported arc at once.
+Summing the contributions of its at most $s_M$ coordinates proves~\eqref{eq:random-fresh}.
+
+Only one step clock can advance per iteration, but on heads \emph{every} position clock may advance.
+Here the fixed interpolation fraction is useful.
+Between explicit changes of $z_i$ or coordinate steps on~$i$, the value after $b$ heads is
+\[
+	x_i=z_i+(x_i^{\rm start}-z_i)(1+\alpha)^{-b}.
+\]
+It moves monotonically, so its contribution to the position clock is precisely the distance from $x_i^{\rm start}$.
+Evaluate the power by repeated squaring.
+Keep a heap of deadlines for each clock.
+For the earliest position deadline in each coordinate, first test whether it is already due, in particular after an explicit change.
+If so, use the current head count.
+Otherwise binary search for the first future head count reaching it before the end of the run, or assign infinity.
+A global heap of these counts reports all due coordinates.
+When a coordinate is explicitly changed, first read its old value and clock, add the actual absolute change, and start a new segment.
+On heads use the single net change from the old to the new position for the selected coordinate, while advancing its step clock by $|a|$.
+Update the global heap for all these changes before processing due reports.
+Recompute a prediction also when a refresh changes the minimum deadline of a position clock.
+This costs polylogarithmic time per changed coordinate or deadline.
+
+\paragraph{Counting clock events}
+Charge a due report to the incidence that triggered it.
+For position clocks the charge is at least $\gamma t/s_M$ in absolute movement times $|M_{ei}|$.
+Intervals charged to the same incidence are disjoint.
+Column sums give a total weighted movement bounded by the total $\ell_1$ movement of $\vect x$, at most $T_0(K^{-18}+K^{-10})t$.
+For step clocks include also the factor $\sqrt{w_e}$, fixed since the preceding refresh.
+A coordinate step contributes at most
+\[
+	|a|\sum_e |M_{ei}|\sqrt{w_e}
+	\le |a|\sqrt{b_i}\le\sqrt I
+\]
+by Cauchy--Schwarz.
+Through the penultimate admitted step this sums to at most $\sqrt{T_0 HG}=\softO(Dt)$.
+Each step deadline consumes at least $\gamma t/(2s_M)$ of this weighted movement, allowing for rounding.
+This bounds the number of deadline refreshes by $\softO(D)$.
+Count at most $D$ refreshes separately in the last step.
+There are also at most $T_0$ random refreshes.
+Thus all operations cost $\softO(D)$ in total.
+
+\paragraph{Enforcing the bound}
+Abort on undefined operations, invalid distributions or exhaustion of the proved work budget.
+Compare each binary sampling probability with a uniform fraction, aborting if $4h$ random bits do not decide.
+The abort probability is at most $2^{-4h}$ per decision and $N^{-2}$ in total for large~$N$.
+Together with the $N^{-5}$ construction failure bound and the two terms $48\sigma$, this proves Theorem~\ref{thm:random}.
+
+The union bound over $O(h^2)$ calls, each conditioned on earlier successes, gives success probability at least $1/2$.
+Cap all work, including recovery, at the budget for successful runs.
+Before constructing coordinates or repairing, check $N^{-21}\le X_e\le N^{21}$ as guaranteed by \secref{outer}.
+Restart independently on abort or failed verification.
+The certificate ensures correctness and the expected number of attempts is at most two, proving the randomized part of Theorem~\ref{thm:variants}.

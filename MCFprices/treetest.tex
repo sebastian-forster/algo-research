@@ -1,0 +1,44 @@
+\subsubsection{The tree as a list of tests}\label{sec:trees}
+
+For a connected undirected graph with edge weights~$\vect l>0$ write $c(S)=\sum_{\delta(S)}l_e$.
+Let $\mathcal T$ be a weighted tree containing the graph vertices as terminals, possibly with additional vertices.
+For a set of terminals~$S$, let $c_{\mathcal T}^*(S)$ be the minimum cost of a tree cut putting exactly these terminals on one side.
+The extra vertices can go on either side.
+A \emph{tree cut sparsifier} of quality~$A$ satisfies
+\[
+	c(S)\le c_{\mathcal T}^*(S)\le A c(S)
+	\qquad\text{for all terminal sets }S.
+\]
+Root the tree and give every extra vertex residual zero.
+Each edge~$i$ of capacity $C_i$ supplies one test, the absolute residual below it divided by~$C_i$.
+
+\begin{lemma}\label{lem:test}
+	For every zero-sum residual, if each tree test is at most~$\eta$, then $|r(S)|\le A\eta c(S)$ for every~$S$.
+	Conversely each tree edge separating terminals~$S$ from their complement satisfies $C_i\ge c(S)$.
+\end{lemma}
+\begin{proof}
+	Route each subtree's net requirement across its parent edge.
+	This gives an exact routing on the tree with absolute load at most $\eta C_i$.
+	Sum the balances over a cheapest extension of~$S$.
+	For the converse, cutting edge~$i$ gives one possible extension.
+\end{proof}
+
+We may replace $C_i$ by the sum of input weights whose tree paths use~$i$.
+This can only decrease costs and preserves the lower bound because every separated pair must cross at least once.
+Suppress unused branches and nonterminal vertices of degree two.
+A terminal can be made a leaf by attaching a copy carrying its label and recomputing capacities.
+This preserves the upper bound by extending the old labeling to each copy.
+The tree now has linear size and can be rooted at an internal vertex, subdividing an edge if necessary.
+
+\paragraph{The construction used here}
+We use the deterministic tree theorem of van den Brand et al.~\cite[Definition 2.1, Theorem 4.4 and Remark 4.6 in the full version]{BrandCKLMPGS24}.
+On a graph of size $D^{O(1)}$ with positive polynomial integer weights it gives hop diameter $\polylog D$ and quality at most
+\[
+	A=2^{O((\log D)^{5/6}\log\log D)}.
+\]
+Choose a known upper bound of this order, absorbing constants.
+Rounding the input weights up to powers of two after a common rescaling costs at most a factor two.
+After choosing the topology we always use the actual path sums above.
+A graph of size $O(D)$ takes $D^{1+o(1)}$ operations.
+Section~\ref{sec:factory} explains the cost when the algorithm makes many much smaller calls.
+

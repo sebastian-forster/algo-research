@@ -1,0 +1,118 @@
+% !TeX program = lualatex
+% Compile with sh build.sh (LuaLaTeX and Biber).
+\documentclass[a4paper,11pt]{article}
+\ifdefined\reviewcopy
+	\PassOptionsToPackage{draft}{tcs-template}
+\else
+	\PassOptionsToPackage{final}{tcs-template}
+\fi
+\usepackage[workingpaper,authorshipnote]{tcs-template}
+\usepackage{tikz,needspace,enumitem,booktabs,mathtools,array}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing}
+\addbibresource{references.bib}
+% Allow the formula in Peng's title to stay together on the second line.
+\AtBeginBibliography{\raggedright\setlength{\emergencystretch}{7em}}
+
+% Drawing conventions. Solid blue denotes the graph or the tentative flow.
+% Orange marks a cost or a change, and green denotes room for correction.
+\definecolor{network}{HTML}{205075}
+\definecolor{change}{HTML}{AB411E}
+\definecolor{room}{HTML}{007461}
+\definecolor{faint}{HTML}{687785}
+\tikzset{
+	site/.style={circle,fill=white,draw=network,thick,inner sep=2pt,minimum size=6mm},
+	arcflow/.style={network,line width=1.1pt,-{Stealth[length=2.2mm]}},
+	fix/.style={room,line width=1.1pt,-{Stealth[length=2.2mm]}},
+	drawing/.style={font=\small,>=Stealth,thick},
+	tick/.style={faint,thin},
+}
+\setlength{\emergencystretch}{1.2em}
+\raggedbottom
+\setlist{nosep,leftmargin=*}
+\newcommand{\drop}{\matr{B}\tran}
+\newcommand{\col}[1]{\vect{b}_{#1}}
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\gap}{\mathcal J}
+\newcommand{\mass}{\mathcal M}
+\newcommand{\clip}{\operatorname{clip}}
+\newcommand{\Refine}{\textsf{Refine}}
+\newcommand{\Shift}{\textsf{Shift}}
+\newcommand{\sgn}{\operatorname{sign}}
+\SetKw{Return}{return}
+\SetKw{Restart}{restart}
+\SetKw{Break}{break}
+\SetKwFunction{TryRepair}{TryRepair}
+\SetKwFunction{Resize}{Resize}
+\SetKwFunction{RoundFlow}{RoundFlow}
+\SetAlCapFnt{\small}
+\SetAlCapNameFnt{\small}
+\SetAlFnt{\small}
+\SetAlgoSkip{smallskip}
+
+% Quantities reused in the argument and in the algorithms
+\DeclareMathOperator{\diag}{diag}
+\DeclareMathOperator{\tr}{tr}
+\newcommand{\OPT}{\mathrm{OPT}}
+\newcommand{\softO}{\widetilde O}
+\newcommand{\unitcut}{\mathbf{1}}
+\DeclarePairedDelimiter{\norm}{\lVert}{\rVert}
+\newcommand{\figref}[1]{Figure~\ref{fig:#1}}
+\newcommand{\algref}[1]{Algorithm~\ref{alg:#1}}
+\newcommand{\secref}[1]{Section~\ref{sec:#1}}
+\makeatletter
+\newcommand{\lesson}[1]{\par\medskip\noindent\textbf{#1\@addpunct{.}}\enspace\ignorespaces}
+\makeatother
+
+
+\newcommand{\KL}{\operatorname{KL}}
+\newcommand{\one}{\mathbf1}
+\newcommand{\E}{\mathbb E}
+\newcommand{\sectionpath}[1]{\par\noindent\textcolor{network}{\sffamily\bfseries #1}\par\smallskip}
+
+\newcommand{\vt}[1]{\vect{#1}}
+\newcommand{\MM}{\matr M}
+\newcommand{\en}{\mathcal E}
+\newcommand{\WW}{\mathcal W}
+\newcommand{\DD}{\mathcal D}
+\newcommand{\rd}{\operatorname{rd}}
+
+\title{Minimum-Cost Flow by Adjusting Prices}
+\author{\paperauthor{Sebastian Forster}{Department of Computer Science\\University of Salzburg\\\authoremail{forster@cs.sbg.ac.at}}}
+\date{December 16, 2026}
+\hypersetup{bookmarksdepth=3,pdftitle={Minimum-Cost Flow by Adjusting Prices},pdfauthor={Sebastian Forster}}
+\begin{document}
+\maketitle
+\input{abstract}
+\clearpage
+\setcounter{tocdepth}{1}
+\tableofcontents
+\clearpage
+\input{introduction}
+\clearpage
+\input{scaling}
+\input{weights}
+\input{descent}
+\input{trees}
+\input{averaging}
+\input{implementation}
+\input{randomized}
+\clearpage
+\input{dense}
+\clearpage
+\input{wide}
+\clearpage
+\input{planar}
+\clearpage
+\input{comm}
+\clearpage
+\input{net}
+\input{conclusion}
+\clearpage
+\appendix
+\input{ahk}
+\input{precision}
+\input{span}
+\input{poly}
+\clearpage
+\printbibliography[heading=bibintoc,title={References}]
+\end{document}

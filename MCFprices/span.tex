@@ -1,0 +1,123 @@
+\section{A limit of simultaneous moves at a fixed scale}\label{sec:span}
+
+A natural way to parallelize \secref{descent} would be to move many violating cuts at once.
+Suppose the combined move changes each of the normalized drops $p_e$ by at most $c t$, for an absolute constant $c$ and $t=\sqrt{G/D}$.
+We show that this condition can itself force large depth, even if finding the moves is free.
+
+\begin{proposition}\label{prop:span}
+	There are valid inputs to one refinement with $D$ as in \secref{scaling} for which any sequence of these simultaneous moves needs $\Omega(Dt)$ rounds to attain $J\le G/4$.
+	This holds for a fixed sufficiently small $t$ and also for $t=\Theta(D^{-1/3})$.
+	The statement permits a supplied feasible midpoint and applies only to the fixed normalization during a single call.
+\end{proposition}
+\begin{proof}
+	Take a large power of four~$D$, a power of two~$t$ in $[D^{-1/3}/2,1/64]$, $\delta=4t$ and $k=15D/512$.
+	Set $G=Dt^2$.
+	Join a source to a sink by $k$ internally disjoint directed paths of length two.
+	Each of their $2k$ arcs, which we call light arcs, has capacity two and cost one.
+	Add one direct arc of capacity $2R$ and cost zero, where $R=\lfloor k\delta/128\rfloor$.
+	Prescribe a flow of value $k+R$ with zero net inflow at every internal vertex.
+	The midpoint is feasible, so we omit the star.
+	The least power of four at least $16(2k+1)$ is indeed~$D$.
+	Take $T=\delta$ and the midpoint prices from scale zero.
+	The initial denominators on each light arc's split pair are $(1+\delta,1)$ and those on the direct arc's pair are $(1/R,1/R)$.
+
+	By symmetry and balance, the target sends the same amount $1-y$ on every light arc and $R+ky$ on the direct arc.
+	The corresponding unused capacities are $1+y$ and $R-ky$.
+	Let $z$ denote the sink price minus the source price.
+	At the target each light arc has the same price difference, since the two denominators are determined by its flow and unused capacity.
+	Summing along a path and comparing with the direct arc gives
+	\[
+		z^*=2\left(\delta-\frac{2y}{1-y^2}\right)
+		=\frac{2ky}{R^2-k^2y^2}.
+	\]
+	Thus $0<y<R/k\le\delta/128$ and $1.96\delta<z^*<2\delta$.
+	The contribution of a denominator $s$ with target $s^*$ to $J$ is $(s-s^*)^2/(ss^*)$.
+	Each light pair initially contributes at most $\delta^2+y^2$.
+	The direct pair contributes exactly $ky z^*\le 2R\delta$.
+	Consequently
+	\[
+		J(\vect P_0)\le(1+128^{-2}+128^{-1})\,2k\delta^2<G .
+	\]
+
+	Suppose $z\le\delta/8$.
+	On each light path the sum of the two differences of split denominators is $2\delta-z$, regardless of the internal and private prices.
+	This sum misses its target by at least $1.8\delta$.
+	If all four denominators are at most $1.1$, their squared deviations sum to at least $(1.8\delta)^2/4$ by Cauchy--Schwarz, and every product $ss^*$ is below $1.12$.
+	If any denominator exceeds $1.1$, its contribution alone exceeds $0.006$, since $s^*\le1.01$.
+	In either case every path contributes more than $2\delta^2/3$, so $J>G/4$.
+	We must therefore change~$z$ by more than $\delta/8$.
+	Each round changes~$z$ by at most $2ct/R$ by the two denominators of the direct arc.
+	This requires $\Omega(R)=\Omega(Dt)$ rounds, even if we can output any convex combination of the visited prices.
+\end{proof}
+
+The example leaves open renormalizing partway through a call, changing lengths as in \secref{wide}, or restricting the input to states reached by a specific schedule.
+Counting only increases of the cost multiplier cannot establish a depth bound for the work between two such increases.
+
+\subsection{Starting from the exact solution at the preceding scale}\label{sec:reachable}
+
+The obstruction persists when the preceding problem has been solved exactly.
+Here we hold the normalization fixed throughout the approximation of the new target.
+
+\begin{proposition}\label{prop:scaled}
+	Let $0<\beta\le1/64$ and take $k$ a positive integer with $k\beta\ge2$.
+	There is a midpoint-feasible example with $D=\Theta(k)$ and an increase of the multiplier from $T=1/8$ to $(1+\beta)T$ with the following property.
+	Start by multiplying the exact old prices by $1+\beta$.
+	The initial error satisfies $J\le D\beta^2$.
+	If every combined move changes each drop normalized at this start by at most $c\beta$, reaching $J\le 10^{-9}D\beta^2$ requires $\Omega(D\beta)$ moves for every fixed $c>0$.
+\end{proposition}
+
+\begin{proof}
+	Again use internally disjoint directed paths of length two from a common source to a common sink.
+	One group consists of nine paths with capacity~$12$ and cost~$-1$ on each arc and two paths with capacity~$30$ and cost~$1$ on each arc.
+	Use $k$ copies of this group and one direct arc of capacity $2R$ and cost zero with $R=\lfloor k\beta\rfloor$.
+	Prescribe the midpoint demand.
+	Here $D$ is the least power of four at least $16(22k+1)$, so $D\le1536k$.
+
+	For half-capacity~$a$, multiplier~$T'$ and price difference~$w$ across a single arc, the exact private balance sets the original flow to
+	\[
+		a+a\,Y(a(w-T'c_e)),\qquad Y(x)=\frac{x}{1+\sqrt{1+x^2}} .
+	\]
+	Indeed the difference between the two reciprocal amounts equals the scaled reduced cost.
+	For a source-to-sink price difference~$z$, the two arcs of any path carry equal amounts, so each has $w=z/2$ at the target.
+	The direct arc has $w=z$.
+	At $z=0$ and $T'=1/8$, the changes from the midpoints along the paths are $6Y(3/4)=2$ and $-15Y(15/8)=-9$.
+	Nine copies of the first cancel two of the second, so the exact old endpoint difference is zero.
+
+	Let $\vect X,\vect Z$ denote the old and new exact split flows, and put $a_0=1+\beta$.
+	The starting amounts are $\vect X/a_0$.
+	The same cancellation as in \secref{outer} gives
+	\[
+		J=\langle a_0/\vect X-1/\vect Z,\vect Z-\vect X/a_0\rangle
+		=\beta\sum_e(1-X_e/(a_0Z_e)).
+	\]
+	Write $r_e=X_e/(a_0Z_e)$.
+	Since $J\ge0$, the last identity gives $\sum_e r_e\le 2(22k+1)\le D$.
+	By Cauchy--Schwarz, $J^2\le\beta^2(\sum_e r_e)\sum_e (1-r_e)^2/r_e\le D\beta^2J$.
+
+	At the new multiplier and zero endpoint difference the excess of one group is
+	\[
+		E(\beta)=54Y(3(1+\beta)/4)-30Y(15(1+\beta)/8).
+	\]
+	We have $E(0)=0$ and $E'(\beta)>4$ on the stated interval.
+	Indeed $Y'(x)=1/(s(1+s))$ for $s=\sqrt{1+x^2}$.
+	In the first term $s<1.27$, and in the second $s\ge17/8$, so
+	$E'(\beta)\ge40.5/(1.27\cdot2.27)-56.25/((17/8)(25/8))>4$.
+	The direct arc can absorb at most $R\le k\beta$ of the excess.
+	Since $Y'\le1/2$ and $w=z/2$ on the paths, the derivative of one group's flow in~$z$ is at most $(9\cdot6^2+2\cdot15^2)/4=387/2$.
+	Thus the new optimal endpoint difference satisfies $z^*\le-6\beta/387<-\beta/65$.
+	Also $z^*>-2a_0T$, since at that price difference all amounts would be at or below their midpoints with some strictly below.
+
+	If $z\ge-\beta/130$, then on each of the $9k$ negative-cost paths the sum of the two denominator differences misses its target by at least $\beta/130$.
+	Each target denominator on these paths is at most one, since the smaller in a pair is at most $1/6$ and the difference is at most $2a_0T$ in absolute value.
+	If a path contributes less than one to~$J$, each denominator is at most three times its target.
+	The sum of the four squared deviations is at least $\beta^2/(4\cdot130^2)$.
+	Thus the path contributes at least $\beta^2/(12\cdot130^2)$, a bound that also holds if the contribution is at least one.
+	Summing gives $J>10^{-9}D\beta^2$.
+	But a move changes the endpoint difference by at most $2c\beta a_0/R$ because the initial amounts on the direct pair are $R/a_0$.
+	This proves the claim.
+\end{proof}
+
+For example, $\beta=\Theta(D^{-1/3})$ gives $\Omega(D^{2/3})$ moves.
+The calculation does not add these costs over a sequence of multiplier increases.
+It also leaves open the effect of renewing the normalization after each constant-factor reduction of~$J$.
+

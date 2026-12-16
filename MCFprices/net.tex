@@ -1,0 +1,550 @@
+\section{Minimum-cost flow in Broadcast CONGEST}\label{sec:net}
+
+In a network, even a sum over all vertices can take as many rounds as the diameter.
+How can the processors find a minimum-cost flow without waiting for such a sum at each price adjustment?
+We let neighboring vertices adjust their prices and arc amounts together for a prescribed number of rounds.
+They need no global stopping test during these rounds.
+The result may have an imbalance at every vertex.
+We bound the cost of deleting enough flow to repair all the imbalances at once.
+
+In the model of Theorem~\ref{thm:net}, each processor sends the same $O(\log n)$-bit message to all its neighbors in a synchronous round.
+Processors have distinct $O(\log n)$-bit identifiers and unrestricted local computation.
+We give the simpler scheduling argument first and prove the polynomial local bound in Appendix~\ref{sec:net-poly}.
+We use all network links, including those without flow arcs.
+A rooted breadth-first tree supports sums and announcements in $O(n)$ rounds.
+We can also publish $O(n)$ words in $O(n)$ rounds by pipelining them up the tree and then broadcasting them down.
+The tree and the network size can be obtained within this budget by standard flooding and counting.
+
+The theorem includes minimum-cost maximum $s$--$t$ flow.
+To see this, give every vertex prescribed net inflow zero and add a separate directed path from $t$ back to $s$ along the tree.
+Each internal path vertex is a private copy hosted by the corresponding processor, so the resulting network has fewer than $2n$ vertices and a constant simulation cost per round.
+If $t$ and $s$ are adjacent on the tree, subdivide their return arc once, hosting the new vertex at~$t$.
+The host can simulate both broadcasts in two rounds and handle the internal link locally.
+Give the path arcs capacity equal to the sum of input capacities.
+On just the first arc give a negative cost whose magnitude exceeds the entire original cost range.
+The common amount on this path is the value of the original flow.
+
+A path illustrates why the linear dependence on~$n$ is useful even for output at the endpoints only.
+Direct all its arcs from left to right with unit capacity and zero cost.
+Put a unit supply at the first vertex and a unit demand at the last.
+Give the final link capacity either one or zero.
+The first vertex must distinguish a feasible instance from an infeasible one.
+The distinguishing information starts at distance $n-2$, so even with arbitrarily long messages this takes $\Omega(n)$ rounds in the worst case.
+
+\subsection{The cost of restoring feasibility}\label{sec:net-restart}
+
+We first find an integral feasible state on an augmented graph.
+As in \secref{scaling}, reject if the demands do not sum to zero.
+Here we use the physical tree instead of a star.
+Add both directions of each tree edge at capacity $\sum_i|d_i|$ and unit cost $1+2\sum_e u_e|c_e|$, summing over the input arcs.
+Route the demands by subtree sums.
+By integrality an optimal integral state uses an added arc exactly when the original instance is infeasible.
+
+Fix a feasible integral state.
+Give every arc with unused capacity a forward residual arc of that capacity and every arc carrying flow a reverse residual arc of capacity equal to its flow.
+The gain per unit is minus the original cost in the forward direction and the original cost in reverse.
+Use $\matr B,\vect u,\vect g$ for the net inflow incidence matrix, capacities and gains of these residual arcs.
+The remaining cost gap is
+\[
+	A=\max\{\vect g\tran\vect z:\matr B\vect z=\zerovec,\ \zerovec\le\vect z\le\vect u\}.
+\]
+Indeed, a circulation changes the state by its forward amounts minus its reverse amounts.
+Conversely, the difference to an optimum gives a circulation by directing each change according to its sign.
+The gap is integral.
+
+Fix a public power of two $H\ge 16$ larger than $n$, the number of residual records, their total capacity, the largest absolute gain and the initial gap.
+One tree aggregation of bounds from the augmented input suffices, using $2\sum_e u_e |c_e|$ to bound the gap.
+We need the following two procedures, each costing $\softO(n)$ rounds.
+All dyadic numbers below have polynomially bounded magnitudes and a common polynomially bounded power-of-two denominator.
+
+\begin{lemma}[Short deletion]\label{lem:net-delete}
+	Given dyadic amounts $\zerovec\le\vect f\le\vect u$, we can find $\zerovec\le\vect h\le\vect f$ on the same grid such that
+	\[
+		\matr B\vect h=\matr B\vect f,\qquad
+		\norm{\vect h}_1\le n\norm{\matr B\vect f}_1/2 .
+	\]
+\end{lemma}
+
+The assignment $\vect h=\vect f$ would satisfy the equations but might remove an arbitrarily large circulation.
+The bound charges only the mass needed to move the imbalance, allowing $n$ arcs per unit.
+
+\begin{lemma}[Local prices]\label{lem:net-box}
+	For $H^{-4}\le\lambda\le H/2$ a power of two, let $\vect p$ be the prices accumulated at the preceding, larger penalties, initially zero.
+	Put $\vect b=\vect g-\matr B\tran\vect p$ and $R=2n\lambda$.
+	We can find dyadic amounts $\zerovec\le\vect f\le\vect u$ and price increments $\norm{\vect q}_\infty\le R$ such that
+	\begin{equation}\label{eq:net-box}
+		\sum_e u_e [b_e-(\matr B\tran\vect q)_e-\lambda]_+
+		\le (\vect b-\tfrac\lambda2\onesvec)\tran\vect f-R\norm{\matr B\vect f}_1+H^{-3}.
+	\end{equation}
+\end{lemma}
+
+The left side is what the arcs could earn independently after the price adjustment, paying $\lambda$ per unit.
+Write it as $C(\vect p+\vect q,\lambda)$, where
+\[
+	C(\vect p,\lambda)=\sum_e u_e[g_e-(\matr B\tran\vect p)_e-\lambda]_+ .
+\]
+This is the independent profit bound of \secref{identity} for residual costs $-\vect g+\lambda\onesvec$ and vertex prices $-(\vect p+\vect q)$.
+The right side rewards the proposed amounts and charges for their imbalance.
+To see why this particular charge suffices, subtract the short deletion from~$\vect f$.
+Every deleted unit costs at most $2\lambda$ in reduced gain, apart from the excess already counted at the preceding penalty.
+More precisely,
+\[
+	\vect b\tran\vect h\le C(\vect p,2\lambda)+2\lambda\norm{\vect h}_1
+	\le C(\vect p,2\lambda)+n\lambda\norm{\matr B\vect f}_1 .
+\]
+Thus $\vect z=\vect f-\vect h$ is a circulation with
+\begin{equation}\label{eq:net-tel}
+	\vect g\tran\vect z=\vect b\tran\vect z
+	\ge C(\vect p+\vect q,\lambda)-C(\vect p,2\lambda)-H^{-3}.
+\end{equation}
+Round it integrally without decreasing its gain, by the distributed version of bit rounding proved in \secref{net-round}.
+
+\begin{algorithm2e}[htb]
+	\caption{Improving an integral state on a network}\label{alg:net-gain}
+	Initialize on the augmented network using the tree\;
+	\Repeat{the selected gain is zero}{
+		Form the residual graph and set $\vect p=\zerovec$\;
+		Start the candidate list with the zero circulation\;
+		\For{$\lambda=H/2,H/4,\ldots,H^{-4}$}{
+			Find $(\vect f,\vect q)$ by Lemma~\ref{lem:net-box}\;
+			Find $\vect h$ by Lemma~\ref{lem:net-delete}\;
+			Round $\vect f-\vect h$ in favor of gain and save the result\;
+			$\vect p\gets\vect p+\vect q$\;
+		}
+		Select and apply a candidate of largest gain by tree sums\;
+	}
+	Report infeasibility if an artificial tree arc carries flow, and otherwise return the original amounts\;
+\end{algorithm2e}
+
+Crucially, \algref{net-gain} leaves the residual graph fixed during a sweep through the penalties.
+Initially $C(\zerovec,H)=0$.
+At the end, evaluating the independent arc maxima at an optimum circulation gives
+$C(\vect p,H^{-4})\ge A-H^{-4}\sum_e u_e\ge A-H^{-3}$, since prices cancel.
+Summing~\eqref{eq:net-tel} over $J=5\log_2 H$ penalties shows that the largest gain is at least $(A-(J+1)H^{-3})/J$.
+When $A\ge1$ this is at least $A/(2J)$.
+Thus $O(\log^2 H)$ sweeps suffice, and a zero winning gain certifies optimality.
+The theorem follows once we prove the two lemmas and the rounding bound.
+
+\subsection{Adjusting prices and amounts locally}\label{sec:net-mirror}
+
+To prove Lemma~\ref{lem:net-box}, consider the game
+\[
+	\mathcal L(\vect x,\vect y)=\vect a\tran\vect x-\vect y\tran\matr B\vect x,
+	\qquad \vect a=(\vect b-\tfrac\lambda2\onesvec)/R .
+\]
+Maximize over $\delta\le x_e\le u_e$ with $\delta=H^{-20}$ and minimize over $-1\le y_i\le1$.
+Minimizing at fixed amounts charges their absolute imbalance.
+At fixed prices each arc chooses one end of its interval of allowed amounts.
+Thus we want a small gap between these two best responses.
+The key is that we can afford an error proportional to the total amount of the comparison flow.
+
+We adapt the entropy and quadratic regularizer of Sherman~\cite{net-Sherman17} and the relative Lipschitz analysis of Cohen, Sidford and Tian~\cite[Proposition~4 and Section~5]{net-CST21}.
+Here the amounts have individual bounds, with no constraint on their sum.
+This removes a global normalization from every step.
+For a point $z=(\vect x,\vect y)$ define
+\begin{align*}
+	r(z)&=256\sum_e x_e\log x_e+\sum_{e=ij}x_e(y_i^2+y_j^2),\\
+	D(w,z)&=r(w)-r(z)-\langle\nabla r(z),w-z\rangle,\qquad
+	G(z)=(\matr B\tran\vect y-\vect a,-\matr B\vect x).
+\end{align*}
+Logs in the regularizer are natural.
+Set isolated price coordinates to zero.
+
+\paragraph{Controlling both the amounts and the prices}
+At one arc let $d,e$ denote its amounts at two successive points $v,w$, and $Y,Z$ the pairs of endpoint prices.
+The contribution to $D(w,v)$ is at least
+\begin{equation}\label{eq:net-local}
+	110\frac{(e-d)^2}{e+d}+\frac{e+d}{4}\norm{Z-Y}_2^2 .
+\end{equation}
+Indeed, the entropy contributes at least $128(e-d)^2/(e+d)$ by its second derivative.
+The quadratic part contributes $e\norm{Z-Y}_2^2+2(e-d)Y\tran(Z-Y)$.
+Replacing $e$ in the first term by $(e+d)/2$ leaves cross terms bounded at each endpoint by
+$3|e-d||Z_i-Y_i|\le 9(e-d)^2/(e+d)+(e+d)(Z_i-Y_i)^2/4$.
+This proves~\eqref{eq:net-local}, in particular strict convexity.
+
+For any three points we claim
+\[
+	\langle G(v)-G(z),v-w\rangle\le 10\bigl(D(v,z)+D(w,v)\bigr).
+\]
+Write $c,X$ for the amount and endpoint prices at~$z$.
+The profit term cancels, leaving at each endpoint terms of magnitude
+$|d-e||X_i-Y_i|$ and $|d-c||Y_i-Z_i|$.
+For the first, if $e>2d$, use $|X_i-Y_i|\le2$ and $d+e\le3|d-e|$.
+Otherwise use
+$3(d-e)^2/(d+e)+d(X_i-Y_i)^2/4$.
+Interchange $c,e$ and $X,Z$ for the second.
+Summing and applying~\eqref{eq:net-local} proves the claim.
+
+\paragraph{Two minimizations per step}
+Put $\eta=1/10$ and let $P_z(s)$ minimize $D(w,z)+\eta\langle s,w\rangle$ over the two boxes.
+Start at $z=(\delta\onesvec,\zerovec)$.
+In each step compute
+\[
+	v=P_z(G(z)),\qquad w=P_z(G(v)),\qquad z\gets w .
+\]
+Both minimizations start from the same point.
+Their first-order inequalities, tested at $w$ and an arbitrary comparator $u'$ respectively, give
+\begin{align*}
+	\eta\langle G(v),v-u'\rangle
+	&\le D(u',z)-D(u',w)-D(w,v)-D(v,z)\\
+	&\qquad+\eta\langle G(v)-G(z),v-w\rangle
+	\le D(u',z)-D(u',w).
+\end{align*}
+At initialization $D((\vect X,\vect Y),z)\le(256\log(H/\delta)+2)\norm{\vect X}_1$.
+Run $N$ steps, where $N$ is the least power of two at least $10^6n\log_2 H$.
+Writing $(\vect f,\bar{\vect y})$ for the mean of the predictors~$v$, summation gives
+\[
+	R\bigl(\mathcal L(\vect X,\bar{\vect y})-\mathcal L(\vect f,\vect Y)\bigr)
+	\le \tfrac\lambda2\norm{\vect X}_1 .
+\]
+Here the left side uses the bilinearity of the interaction, and $R=2n\lambda$.
+Set $\vect q=R\bar{\vect y}$ and $Y_i=\sgn((\matr B\vect f)_i)$.
+Move the error term to the left.
+Each comparison unit now pays $\lambda$ instead of $\lambda/2$.
+Choose $X_e=u_e$ where $b_e-(\matr B\tran\vect q)_e-\lambda>0$, and $\delta$ elsewhere.
+The missing zeros cost at most $\delta\sum_e |b_e-(\matr B\tran\vect q)_e-\lambda|<H^{-3}/2$, since the successive radii sum to at most $2nH$.
+
+\paragraph{Messages and precision}
+Absorb the linear terms in each minimization into $\vect\ell\tran\vect x+\vect k\tran\vect y$.
+Fixing the prices, then fixing the amounts, gives the two updates
+\[
+	x_{ij}=\clip_{[\delta,u_{ij}]}\exp\left(-1-\frac{\ell_{ij}+y_i^2+y_j^2}{256}\right),
+	\qquad
+	y_i=\clip_{[-1,1]}\frac{-k_i}{2\sum_{e\ni i}x_e}.
+\]
+Given the two endpoint prices, both endpoints can compute the same amount, even for many parallel records.
+Each processor can then update and broadcast its own price.
+The composed price update contracts in maximum norm.
+A price change of at most $d\le2$ changes every log amount by at most $4d/256$, hence also the log of every incident sum.
+The clipped quotient changes by at most $\exp(4d/256)-1\le d/2$.
+At the fixed point both block optimality conditions hold, giving the joint minimum by convexity.
+
+Use $O(\log H)$ alternations with deterministic inverse-polynomial rounding inside the boxes, broadcasting the last rounded prices before recomputing amounts.
+Clip the logarithm of each amount before exponentiating.
+All coefficients, first and second derivatives of~$r$, and reciprocals of nonzero incident sums are bounded by fixed powers of~$H$ since $x_e\ge\delta$.
+Thus both block updates have polynomial sensitivity, and the contraction gives any prescribed inverse-polynomial accuracy with $O(\log H)$-bit dyadic messages.
+The endpoints use identical local approximations to logarithms and exponentials.
+
+For clarity, treat the computed points as the actual iterates.
+In the first-order inequality for a minimization,
+\[
+	\langle\nabla r(w)-\nabla r(z)+\eta s,w-u'\rangle\le0,
+\]
+replacing the exact minimizer by a point within $\rho$ in maximum norm incurs at most $H^{O(1)}\rho$ error, uniformly over comparators.
+This follows from the same derivative bounds and the polynomial dimension and diameter.
+The second minimization uses the computed predictor.
+After summing and averaging, the extra error is at most $R H^{O(1)}\rho/\eta$.
+Taking $\rho$ a sufficiently small inverse power of $H$ makes it below $H^{-3}/2$.
+A common dyadic mesh suffices throughout, since averaging uses a power of two and each radius is an integer times a power of two.
+This proves Lemma~\ref{lem:net-box} within the claimed round bound.
+
+\begin{algorithm2e}[htb]
+	\caption{Computing one candidate by broadcasts}\label{alg:net-candidate}
+	Initialize $z=(\delta\onesvec,\zerovec)$ and an empty sum of predictors\;
+	\For{$N$ steps}{
+		\For{$s=G(z)$ and then $s=G(v)$}{
+			Form the linear terms of the minimization based at $z$\;
+			For $O(\log H)$ alternations broadcast prices, recompute clipped amounts at both ends, and update the clipped prices\;
+			Recompute the amounts at the last broadcast and store the result as $v$ and then $w$, respectively\;
+		}
+		Add $v$ to the sum and set $z\gets w$\;
+	}
+	Take the predictor average $(\vect f,\bar{\vect y})$ and return $\vect f$ and $R\bar{\vect y}$\;
+\end{algorithm2e}
+
+\subsection{Deleting a short flow}\label{sec:net-short}
+
+We prove Lemma~\ref{lem:net-delete}.
+Multiply the capacities~$\vect f$ and demands~$\matr B\vect f$ by their common denominator.
+This integral instance is feasible by construction.
+Starting with zero flow, we will satisfy at least half the outstanding demand in each of $O(\log n)$ augmentations.
+Each augmentation will be acyclic, although their sum need not be.
+Thus the increase in total amount on the real arcs is at most $n$ times its value, by path decomposition.
+A transfer along a reverse residual arc only reduces the increase.
+Summing the values and undoing the scaling gives the required bound.
+
+Let $T>0$ be the remaining total positive demand, using a tree sum.
+Give the current residual graph a virtual source~$s$ with an arc to each remaining supplier and a virtual sink~$t$ with an arc from each remaining consumer.
+The spoke capacities are their outstanding supplies and demands.
+A flow of value~$T$ exists, by comparing the current state with a feasible completion and reversing decreases.
+Combine parallel residual arcs in each direction locally.
+Divide capacities by~$T$ and cap them at one.
+A unit flow still exists since a cycle-free unit flow uses at most one unit per arc.
+Write $c_e$ for these new capacities.
+The spokes merely give one local record at each relevant processor.
+Neither virtual vertex will have to aggregate information during the local iterations.
+
+\paragraph{Prices that give an acyclic response}
+Set $p_s=1,p_t=0$ and use a price $p_i$ at each real vertex.
+Let
+\[
+	h=\lceil4\log_2(4n)\rceil,\quad q=1+1/h,\quad
+	\alpha=1/(128n),\qquad s_i=1+\sum_{e\ni i}x_e^q
+\]
+for real vertices, with $s_s=s_t=0$.
+Smooth a maximum as in Nesterov~\cite[Section~2]{net-Nesterov05}, using the following penalty on incident loads,
+\[
+	\Psi(\vect p)=\max_{\zerovec\le\vect x\le\vect c}
+	\left\{\sum_{ij}(p_i-p_j)x_{ij}
+	-\frac{\alpha}{2q}\sum_{i\text{ real}}(s_i^2-1)\right\}.
+\]
+All arcs have a real endpoint.
+The penalty is strictly convex, and differentiating gives the unique response
+\begin{equation}\label{eq:net-powers}
+	x_{ij}=\min\left\{c_{ij},
+	\left(\frac{[p_i-p_j]_+}{\alpha(s_i+s_j)}\right)^h\right\}.
+\end{equation}
+Every positive arc points downhill.
+In particular the response is acyclic even on a residual graph with cycles.
+Write $v$ for its source outflow and $r_i$ for outflow minus inflow at real vertices.
+For prices in $[0,1]$,
+\begin{equation}\label{eq:net-load}
+	1-4\alpha n\le\Psi(\vect p)\le v+\norm{\vect r}_1 .
+\end{equation}
+Indeed, an acyclic unit flow contributes exactly one to the linear term by conservation.
+It sends at most one unit through each vertex, hence $s_i\le3$ for that flow.
+The upper bound follows by grouping the response terms by vertex.
+Consequently small imbalance suffices, even if the responses change substantially during optimization.
+
+\paragraph{Evaluating the response using neighbor broadcasts}
+Given the neighboring values $s_j$, each processor recomputes its own $s_i$ from its defining equation after substituting~\eqref{eq:net-powers}.
+Use the new $s_i$ on both sides.
+The right side is nonincreasing, so the scalar equation has a unique root in $[1,2n+2]$ found by bisection.
+
+These simultaneous updates contract maximum error by a factor at most $(h+1)/(h+2)$.
+To see this, compare two lists of neighboring values differing by at most~$d$.
+Suppose the new root exceeds the old root by $b>0$.
+A contributing denominator $s_i+s_j$ can decrease by at most $d-b$, so $b<d$.
+Each increased term $x_e^q$ is a capped inverse power of exponent $h+1$.
+Its increase is at most $(h+1)(d-b)$ times its new value divided by the new denominator, by integrating the derivative on the uncapped part.
+Even when the cap binds at the new point, the uncapped derivative on this part is bounded by the same quantity.
+The denominator is at least the new root, while the new terms sum to less than that root.
+Hence $b\le(h+1)(d-b)$, proving the contraction.
+
+Thus $O(h\log n)$ updates give any prescribed inverse-polynomial error.
+A rounding error $\rho$ per update adds at most $(h+2)\rho$ in the limit.
+For bisection, approximate the right side to error $\rho/4$ and stop if the comparison is uncertain, since the left side minus the right side has slope at least one.
+The only fractional powers required there are $c_e^q$, which can be approximated locally by bisection.
+On uncapped terms the exponent is $hq=h+1$.
+For rational transmitted prices and loads the amounts in~\eqref{eq:net-powers} are rational.
+Their dependence on the loads is polynomially bounded since the base on the uncapped part is at most one.
+Both endpoints compute the same values.
+
+\paragraph{Making the imbalance small}
+The gradient of $\Psi$ in the free prices is~$\vect r$ by uniqueness of the response.
+It is Lipschitz with constant $L=4h/\alpha$.
+Indeed, in any direction~$\vect z$ the Hessian of the penalty at positive amounts has quadratic form at least
+\[
+	\alpha(q-1)\sum_{i\text{ real}} s_i
+	\sum_{e\ni i}x_e^{q-2}z_e^2
+	\ge \frac1L\sum_{i\text{ real}}\left(\sum_{e\ni i}|z_e|\right)^2 .
+\]
+The last step uses Cauchy--Schwarz and
+$\sum_{e\ni i}x_e^{2-q}\le (2n+1)^{2-2/q}s_i^{(2-q)/q}\le4s_i$.
+Integrate along a segment and extend to the boundary by continuity.
+Adding the two first-order optimality inequalities for the responses at $\vect p,\vect p'$ now gives
+$\norm{\vect r-\vect r'}_2^2/L\le(\vect p-\vect p')\tran(\vect r-\vect r')$.
+Only the real vertices enter these vectors.
+
+Set $\mu=1/(128n)$ and minimize
+$F(\vect p)=\Psi(\vect p)+\mu\norm{\vect p}_2^2/2$ over the real prices.
+The unconstrained minimizer $\vect p_*$ lies in $[0,1]^n$.
+Clipping to this box preserves the order of endpoints and never increases positive drops.
+An arc with nonpositive drop can always be set to zero in the maximum.
+Thus clipping cannot raise $\Psi$, and it strictly decreases the quadratic outside the box.
+At the minimizer $\vect r=-\mu\vect p_*$, giving $\norm{\vect r}_1\le1/128$.
+
+For completeness, use projected accelerated gradient with
+$K=\lceil\sqrt{(L+\mu)/\mu}\rceil$, $\beta=1/K$ and $L'=\mu K^2$.
+Start at $\vect a=\vect v=\zerovec$ and use coordinatewise clipping~$\Pi$ to $[0,1]^n$.
+Repeat
+\[
+	\begin{gathered}
+		\vect y=(\vect a+\beta\vect v)/(1+\beta),\qquad
+		\vect b=(1-\beta)\vect v+\beta\vect y,\qquad \vect g=\nabla F(\vect y),\\
+		\vect a'=\Pi(\vect y-\vect g/L'),\qquad
+		\vect v'=\Pi(\vect b-\beta\vect g/\mu).
+	\end{gathered}
+\]
+Let $E(\vect a,\vect v)=F(\vect a)-F(\vect p_*)+\mu\norm{\vect v-\vect p_*}_2^2/2$.
+The quadratic upper model of $F$ at $\vect y$ with curvature $L'$ is minimized over the box at $\vect a'$.
+Compare with $(1-\beta)\vect a+\beta\vect v'=\vect y+\beta(\vect v'-\vect b)$.
+Using $L'\beta^2=\mu$ and the projection inequality for $\vect v'$ gives
+\[
+	E(\vect a',\vect v')\le F(\vect y)-F(\vect p_*)+
+	\beta\vect g\tran(\vect p_*-\vect b)+\tfrac\mu2\norm{\vect p_*-\vect b}_2^2
+	\le (1-\beta) E(\vect a,\vect v).
+\]
+For the last inequality use
+$\beta(\vect p_*-\vect b)=(1-\beta)(\vect a-\vect y)+\beta(\vect p_*-\vect y)$,
+strong convexity at $\vect a,\vect p_*$ relative to $\vect y$, and convexity of the squared norm at~$\vect b$.
+
+Each processor broadcasts its two rounded coordinates, so all neighbors derive the same rational evaluation point.
+An error $\rho$ in each gradient coordinate and each rounded update changes the right side of the energy recurrence by at most $n^{O(1)}\rho$, since projections are nonexpansive and the coefficients, gradients and box diameter are polynomially bounded.
+The initial energy and $K$ are polynomially bounded as well.
+After $O(K\log n)$ steps we therefore obtain any desired inverse-polynomial distance to $\vect p_*$, by strong convexity and sufficiently fine inverse-polynomial rounding.
+This costs $\softO(n)$ rounds since $K=O(n\sqrt{\log n})$.
+All transmitted quantities use $O(\log n)$ bits.
+
+\paragraph{Extracting an augmentation}
+Evaluate the response once more at the final prices~$\vect a$.
+Multiply by $T$ and round down on a sufficiently fine common dyadic mesh.
+Let $V$ denote the resulting source outflow and $E$ the sum of absolute internal imbalances.
+We can ensure $V-E>T/2$.
+Indeed the exact response has $\norm{\vect r}_1\le1/64$ by smoothness and the final accuracy.
+Use~\eqref{eq:net-load} and make the evaluation and rounding errors in $V$ and $E$ total at most $T/64$.
+Rounding down preserves the capacities and leaves only strictly downhill arcs.
+
+The two sweeps illustrated in \figref{net-sweep} convert the tentative amounts to an augmentation.
+Process the positive arcs in forward order, with a vertex acting when all its incoming amounts are known.
+Keep outgoing amounts in identifier order up to the total received, including at most one partial arc.
+A processor need only broadcast a cutoff and the partial amount since both endpoints know every tentative amount.
+The supply spokes are known initially.
+The amount discarded at a vertex because it received more than its outgoing total is at most its original positive inflow surplus.
+Thus at least $V-E$ reaches the sink.
+Now work backward, keeping just enough incoming flow to support the retained outgoing flow.
+Each sweep takes at most $n$ rounds by acyclicity.
+
+\begin{figure}[htb]
+	\centering
+	\begin{tikzpicture}[drawing,x=1cm,y=1cm]
+		\foreach \p/\titletext/\first/\upper/\last/\tone/\ttwo in
+			{0/Tentative/16/10/6/network/network,5/After the forward sweep/16/10/5/network/change,10/After the backward sweep/14/9/5/change/network}{
+			\begin{scope}[xshift=\p cm]
+				\node[site] (s) at (0,0) {$s$};
+				\node[site] (a) at (1.3,0) {$a$};
+				\node[site] (b) at (2.6,.8) {$b$};
+				\node[site] (c) at (2.6,-.8) {$c$};
+				\node[site] (t) at (3.9,0) {$t$};
+				\draw[arcflow,\tone] (s) -- node[above] {$\first$} (a);
+				\draw[arcflow,\tone] (a) -- node[above left,inner sep=1pt] {$\upper$} (b);
+				\draw[arcflow] (a) -- node[below left,inner sep=1pt] {$5$} (c);
+				\draw[arcflow] (b) -- node[above right,inner sep=1pt] {$9$} (t);
+				\draw[arcflow,\ttwo] (c) -- node[below right,inner sep=1pt] {$\last$} (t);
+				\node[font=\small\sffamily] at (1.95,-1.55) {\titletext};
+			\end{scope}
+		}
+	\end{tikzpicture}
+	\caption{Pruning acyclic amounts.
+		The forward sweep limits $c$ to the five units it receives, so fourteen units reach~$t$.
+		The backward sweep retains only the amounts needed at $b$ and~$a$.
+		Orange marks the amounts reduced in each sweep.}
+	\label{fig:net-sweep}
+\end{figure}
+
+Add a return arc of capacity~$T$ from $t$ to $s$ carrying the resulting value, round in favor of its amount as in \secref{net-round}, and remove it.
+Zero amounts stay zero, so the resulting integral augmentation is still acyclic.
+Apply each real transfer to the combined residual arcs in a common order of records.
+Both endpoints can do this locally.
+The outstanding integer $T$ drops by at least half.
+This proves Lemma~\ref{lem:net-delete} subject to rounding.
+
+\begin{algorithm2e}[htb]
+	\caption{Deleting only the flow needed to restore balance}\label{alg:delete}
+	Scale the capacities $\vect f$ and the demands $\matr B\vect f$ to integers, and start with zero deletion\;
+	\While{the remaining total demand $T$ is positive}{
+		Insert local spokes, combine parallel residual arcs and normalize by $T$\;
+		Initialize $\vect a=\vect v=\zerovec$\;
+		\For{$O(K\log n)$ accelerated steps}{
+			Broadcast the two price coordinates and form $\vect y$ and $\vect b$\;
+			Iterate the scalar load equations by bisection and neighbor broadcasts\;
+			Use the resulting gradient for the two projected updates\;
+		}
+		Evaluate the downhill response at $\vect a$, rescale by $T$ and round down\;
+		Prune in forward and reverse order as in \figref{net-sweep}\;
+		Add the return arc, round in favor of its value and remove it\;
+		Augment the deletion along the resulting integral flow\;
+	}
+	Return the deletion divided by the original scaling factor\;
+\end{algorithm2e}
+
+\subsection{Rounding by neighborhood broadcasts}\label{sec:net-round}
+
+In both rounding calls the capacities and balances are integral.
+On grid $2^{-j}$ with $j>0$, take the arcs carrying an odd number of grid units.
+Ignoring directions gives even degrees by conservation modulo two.
+Orient these edges with equal indegree and outdegree everywhere.
+Add a grid unit to amounts agreeing with the orientation and subtract one from those disagreeing.
+The result respects the bounds and balances and lies on the next coarser grid.
+Reversing the orientation negates the objective change, so one tree sum suffices to choose the better direction for gain or for the value on the return arc.
+This is the bit rounding of Cohen~\cite[Proposition~5.3]{Cohen95}.
+We give the communication details because a processor may have many incident edges but can broadcast only one word per round.
+
+\paragraph{Representing the odd edges}
+Give each physical processor a local copy of each virtual terminal when present.
+Attach its spoke there and put the return arc at the root.
+For each terminal, join its copies along each tree edge whose child subtree holds an odd number of incidences at these copies.
+A subtree sum finds the required edges.
+All copies now have even degree because the total incidence count for that terminal was even.
+After orientation the additional edges cancel when the copies are identified.
+
+Between any two vertices orient pairs of parallel edges oppositely by a common ordering of the records.
+This leaves $O(n^2)$ edges and $O(n)$ incidences per processor, counting all its local vertices.
+At each vertex pair the remaining incidences arbitrarily.
+View each pair as a distinct visit with its own identifier.
+This defines a collection of cycles on visits, possibly very long.
+In $O(n)$ rounds each processor can broadcast the visit names for all its incident edges, one edge per round.
+
+\paragraph{Dividing cycles into short segments}
+Start with one segment per edge.
+Each segment has length at most~$n$, a unique name, a direction for indexing its edges and a visit at either end.
+The processors on it know these data and the offsets of their occurrences.
+We describe below how to pass one word along each segment simultaneously in $\softO(n)$ rounds in either direction.
+
+Whenever the two ends of a segment are the same visit, orient the cycle along the segment and retire it.
+Among the other segments, a boundary visit is eligible if the lengths of its two segments sum to at most~$n$.
+Two eligible visits conflict if they share a segment.
+Each has at most two conflicts, whose names it learns by segment passes.
+Mark eligible visits with probability $1/4$ using three-wise independent marks.
+Accept each marked visit with no marked conflict.
+The expected number accepted is at least one eighth of the eligible count.
+This choice can be made deterministically by fixing the random seed one bit at a time to maximize conditional expectation.
+Each host enumerates completions to count its accepted visits, and a tree sum compares the totals.
+
+Merge the two segments at each accepted visit.
+A constant number of passes on the old segments conveys their new length, name, direction and endpoint names to all their processors.
+For instance use the smaller of the old names and direct the new segment consistently with that old segment.
+Each processor adjusts its offsets locally.
+Length increases can only destroy eligibility, so $O(\log n)$ phases suffice.
+Now any two successive segments on the unfinished cycles have total length greater than~$n$.
+Summing around them counts each remaining edge twice, so only $O(n)$ segments remain.
+Publish their endpoint names and indexing directions by tree pipelining.
+Every processor can now orient these cycles by the same deterministic rule, hence also its own edges.
+
+\begin{algorithm2e}[htb]
+	\caption{Rounding an integral-balance dyadic flow by broadcasts}\label{alg:net-orient}
+	\For{grid bits in order from least significant to most significant}{
+		Select odd arcs and connect the terminal copies by subtree parity\;
+		Orient parallel pairs oppositely and pair the remaining incidences into visits\;
+		Start with one segment per remaining edge and exchange visit names\;
+		\While{there are closed segments or eligible visits, tested by a tree sum}{
+			Orient and retire closed segments\;
+			Find conflicts by segment passes and fix marks by conditional expectations\;
+			Merge at each accepted visit and transmit new offsets by segment passes\;
+		}
+		Publish the final segment endpoints and orient each remaining cycle\;
+		Identify the copies and discard their connecting edges\;
+		Use a tree sum to choose an orientation or its reverse and remove this bit\;
+	}
+\end{algorithm2e}
+
+\paragraph{Scheduling the passes}
+For one direction pick an initial delay per segment uniformly in $\{0,\ldots,W-1\}$, where $W=O(n)$ is a power of two at least~$n$ and at least the maximum number of incidences at any processor.
+A packet sends at offset~$j$ in logical slot $j$ plus its delay.
+For a fixed processor and slot, a packet requests at most one send, even if it visits that processor repeatedly.
+Its probability of doing so is at most the number of its sending offsets there divided by~$W$.
+These probabilities sum to at most one.
+With $b$-wise independent delays, the probability of at least $b$ requests is therefore at most $1/b!$, by summing the products over all sets of $b$ packets.
+For $b$ a sufficiently large multiple of $\lceil\log_2(n+2)\rceil$, the expected number of overloaded processor-slot pairs is less than one.
+
+Both seed constructions use evaluations at distinct names of a uniformly random polynomial over a binary extension field of polynomial size, large enough for the names and~$W$.
+Degree at most $b-1$ gives $b$-wise independence by interpolation.
+Keep the required number of low bits, using two bits and degree two for marking.
+The seed has $O(\log^2 n)$ bits.
+Each processor knows its offsets, hence can enumerate seed completions to count local overloads.
+Fix seed bits by tree sums to minimize the conditional expectation, leaving no overload.
+Counts use $O(\log^2 n)$ bits, sent in words.
+Enumerating all completions uses unrestricted local computation.
+Appendix~\ref{sec:net-poly} replaces just this search.
+Simulate each of $O(n)$ logical slots in $b$ rounds, including the intended edge name with each broadcast.
+This proves the pass bound and completes the $\softO(n)$-round algorithm.

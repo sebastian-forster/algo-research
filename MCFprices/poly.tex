@@ -1,0 +1,122 @@
+\section{Polynomial local computation in the network}\label{sec:net-poly}
+
+In \secref{net-round} we scheduled simultaneous passes by searching a space of $2^{O(\log^2 n)}$ seeds.
+This search is the only obstacle to polynomial local bit computation in Theorem~\ref{thm:net}.
+We give a deterministic replacement with the same $\softO(n)$ round bound.
+We use the gradual random walks of Ghaffari, Grunau and Rozhoň~\cite[Section~2.1 and Algorithm~1 of the full version]{GhaffariGR23}.
+Here we can afford polynomial work to fix each short seed.
+This lets us track the load of each sender directly and require every walk to finish.
+
+\paragraph{One delay bit at a time}
+Recall that packet~$i$ traverses a segment of length at most~$n$.
+Its send at offset~$a$, starting at zero, is due in slot~$a$ plus its initial delay in $\{0,\ldots,W-1\}$.
+The power of two~$W=O(n)$ bounds both $n$ and the number of sending offsets at each processor.
+For each pair~$j$ of a processor and a slot, let $p_{ji}$ be the probability that packet~$i$ requests that send, assuming uniform remaining delay bits.
+A packet may visit the processor repeatedly but has distinct offsets there.
+Thus initially $\sum_i p_{ji}\le 1$.
+Fixing the next bit of packet~$i$ to zero or one changes this probability to $p_{ji}-d_{ji}$ or $p_{ji}+d_{ji}$, respectively.
+The sender computes both numbers locally from the offsets and the delay prefix.
+They are multiples of $1/W$, and $|d_{ji}|\le p_{ji}$.
+
+Put
+\[
+	\ell = \lceil\log_2(W+n+2)\rceil,\qquad
+	B = 4096\ell^4,\qquad
+	T = 16 B^2\ell,\qquad
+	\eta = 1/(256\ell^2).
+\]
+We fix one bit for every packet in each stage.
+Assuming all sums $\sum_i p_{ji}$ are at most~$B$, we will increase each by at most $B/(2\ell)$ in a stage.
+Since there are at most $\ell$ stages, this preserves the assumption.
+At the end each sum counts the actual requests, so $B$ rounds per logical slot suffice.
+
+\paragraph{Choosing the bits}
+Start one variable $x_i$ per packet at zero.
+Move it in steps of $\pm 1/B$ until it reaches $-1$ or $1$, then freeze it.
+During a stage keep $p_{ji},d_{ji}$ fixed and write $X_j=\sum_i d_{ji}x_i$.
+At the end $X_j$ will be the change in the sum of probabilities for~$j$.
+After $t$ steps use the potential
+\begin{equation}\label{eq:net-walk}
+	\Phi_t =
+	\frac{\sum_j (1+\eta/(WB))^{WB X_j}}{(1+\eta^2/B)^t}
+	+ \frac{\sum_i(1-x_i^2)}{(1-1/B^2)^t}.
+\end{equation}
+The exponent $WB X_j$ is integral, so we can evaluate this expression using rationals.
+
+First consider a random step using pairwise independent fair signs on the moving coordinates.
+Conditioned on the current state, $\Delta X_j$ has mean zero and absolute value at most one since $\sum_i |d_{ji}|\le B$.
+Its second moment is at most $\sum_i d_{ji}^2/B^2\le 1/B$.
+With $\theta = WB\log(1+\eta/(WB))\in[\eta/2,\eta]$, use $e^z\le 1+z+z^2$ for $|z|\le 1$ to get
+\[
+	\mathbb E\exp(\theta\Delta X_j)\le 1+\eta^2/B.
+\]
+Every active term $1-x_i^2$ loses $1/B^2$ in expectation and frozen terms stay zero.
+Thus the conditional expectation of $\Phi_{t+1}$ is at most~$\Phi_t$.
+
+\begin{algorithm2e}[htb]
+	\caption{Choosing the initial delays for one simultaneous pass}\label{alg:net-delay}
+	Initialize empty delay prefixes for all packets\;
+	\For{each of the $\log_2 W$ bit positions in order}{
+		Each sender computes $p_{ji},d_{ji}$ for its own slots and packets\;
+		Set every $x_i=0$\;
+		\For{$t=0,\ldots,T-1$}{
+			Start with the empty prefix of a new sign seed\;
+			\For{each seed bit in order}{
+				Sum the rounded scores of completions for each next bit on the tree\;
+				Announce the bit with smaller sum, breaking ties in favor of zero\;
+			}
+			Use the chosen signs to update all unfrozen $x_i$ by $\pm 1/B$\;
+		}
+		Append bit $(1+x_i)/2$ to the delay of each packet~$i$\;
+	}
+\end{algorithm2e}
+
+\paragraph{Fixing a step deterministically}
+Use distinct fixed-length binary packet names of $O(\log n)$ bits.
+A random affine function of the name over the two-element field gives pairwise independent bits, since two distinct names have linearly independent extensions by a leading one.
+Its coefficients form a seed of $O(\log n)$ bits.
+Each host can reproduce all walks it needs from the announced seeds.
+
+Each sender owns the potential terms for its slots.
+The starting host owns the term for its packet in the second sum.
+For each possible seed a processor evaluates its share~$P$ of $\Phi_{t+1}$ and assigns it the integer score $\lfloor nT P\rfloor$.
+At each bit the two sets of completions have equal size.
+Hence \algref{net-delay} selects a seed with total score at most the initial average, at most $nT\Phi_t$.
+Rounding down loses less than one per processor, so $\Phi_{t+1}\le\Phi_t+1/T$.
+
+There are at most $n(W+n)$ processor-slot pairs and at most $nW$ packets, since each has at least one sending offset.
+Hence throughout a stage
+\[
+	\Phi_t \le \Phi_0+1 \le (W+n+2)^2 \le \exp(2\ell).
+\]
+Any unfinished walk at time~$T$ would contribute at least
+$(1-1/B^2)^{-T}/B\ge\exp(16\ell)/B>\exp(2\ell)$.
+Thus every bit is fixed.
+For any positive final~$X_j$ we have
+\[
+	\frac{\eta X_j}{2}\le 2\ell + \frac{\eta^2 T}{B}
+	=3\ell,\qquad
+	X_j\le 1536\ell^3\le B/(2\ell),
+\]
+as required.
+
+\paragraph{Bit costs}
+For any proposed step the first sum in~\eqref{eq:net-walk}, including its denominator, grows by at most a factor of three.
+The second grows by at most $2B$, since each active term before rescaling is at least $1/B$.
+Thus every candidate score is polynomially bounded.
+Even the sum over all processors and seed completions fits in $O(\log n)$ bits.
+The powers in~\eqref{eq:net-walk} have polynomially bounded integer exponents and rational bases of logarithmic bit length.
+Exact local evaluation and enumeration of the seeds take polynomial bit time.
+There are only polylogarithmically many seed bits to fix in all, each using a tree sum and an announcement.
+
+The marking procedure in \secref{net-round} already has a logarithmic seed.
+One can construct its field by enumerating monic binary polynomials of logarithmic degree and testing irreducibility by trial division.
+The bisections and rational powers of \secref{net-short} have polynomial bit cost because every iteration rounds the communicated values afresh and the integer powers have logarithmic exponents.
+For \secref{net-mirror}, reduce logarithm arguments by powers of two to $[1,2]$.
+For $z$ in this interval use
+$\log z=2\sum_{k\ge0}((z-1)/(z+1))^{2k+1}/(2k+1)$.
+The ratio inside the power is at most $1/3$.
+For exponentials the clipped argument has magnitude $O(\log H)$.
+In each case $O(\log H)$ Taylor terms give any fixed inverse-polynomial accuracy by geometric decay or the factorial remainder bound.
+Use rational approximations also for the clipping thresholds before rounding, since perturbing a threshold by a given amount changes the clipped value by at most that amount.
+This proves polynomial local bit computation for the full network algorithm.

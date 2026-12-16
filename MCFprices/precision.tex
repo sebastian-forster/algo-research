@@ -1,0 +1,134 @@
+\section{Precision, comparisons and certification}\label{sec:precision}
+
+The output of each algorithm consists of integers.
+This fact helps with the last step, but does little by itself to justify the intervening comparisons.
+For instance, on a tree cut the computed imbalance may be arbitrarily close to the threshold that triggers a price change.
+We describe which tests can tolerate error and which quantities must be represented consistently.
+
+\paragraph{Computational models}
+The bit estimates of \secref{two-round} include the private linear algebra and the representation of the public distribution.
+In the network we charge for actual messages in \secref{net-mirror}, \secref{net-short} and \secref{net-round}.
+Appendix~\ref{sec:net-poly} gives a polynomial local bit bound as well.
+The word implementation on planar graphs is proved in \secref{pl-bits}, including the repeated use of the same approximate inverse circuit.
+The bit complexity of Theorem~\ref{thm:main} is proved in \secref{dense}.
+Here we discuss the arithmetic algorithms of Sections~\ref{sec:scaling} and~\ref{sec:wide}.
+We separate the storage needed by the price updates from the implementations of the tree and cut constructions that they call.
+
+\subsection{Reusing a tree without accumulating price errors}
+
+Let $N$ be the polynomial size bound in \algref{outer}.
+Use integer upper bounds for the qualities, rounding them up to powers of two.
+The values $t$ in \secref{descent} are powers of two.
+Take a common mesh $2^{-j}$ with $j=C\log_2 N$ for a sufficiently large absolute integer~$C$.
+The following implementation keeps the values on which the accounting identities depend exact.
+
+\begin{enumerate}
+	\item Round every proposed positive shift height \emph{down} to the mesh and perform this rounded shift exactly.
+	Retain the sign separately.
+	Store all prices, sums of prices, offsets and published differences by integer addition on a common denominator.
+	Averaging $K$ saved vectors need only multiply this denominator once per refinement by~$K$.
+	The product of these multipliers over $O(\log^2 N)$ refinements has polylogarithmic bit length.
+	Use the exact new price vector at the next refinement.
+	\item The initial amounts $a_e$ are reciprocals of differences on this grid.
+	Compute them individually as rationals.
+	For \emph{tree capacities only}, substitute the least mesh multiple $a_e^+$ at least~$a_e$.
+	In particular $a_e\le a_e^+\le 2a_e$.
+	Retain this same choice through all layers, including path sums and positive additions.
+	Increase the final quality allowance by a factor two to compare with the true base weights.
+	Lower bounds on path capacities still hold.
+	Each deadline is a sum of a counter and a single quotient involving its capacity.
+	Compare by cross multiplication and replace the quotient at a reset.
+	There is no sequence of additions of unrelated denominators.
+	\item At a refresh, compute the exact rational drop at that time and the piecewise linear multiplier~$w$.
+	Squares suffice to decide the nearest power of two in logarithmic scale.
+	Store the contribution $a_e g(\bar p_e)$ to the gradient rounded to the mesh, with opposite signs at the two ends.
+	Update aggregates by subtracting the old stored number and adding the new one.
+	Thus the vector still sums to zero.
+\end{enumerate}
+
+Here is how to choose the mesh without a separation bound on cut imbalances.
+All $a_e$ and their reciprocals are polynomially bounded by \secref{outer}.
+Lemma~\ref{lem:move} bounds $w$ by $4+4\kappa D$, and the hop bound raised to the number of layers is subpolynomial.
+Hence all positive normalized tree capacities and their reciprocals are polynomially bounded.
+The same is true of $1/(\nu t)$ and~$L$.
+Take the mesh small enough that every rounded height is at least $0.99$ times its intended value and $2^{-j}\le \min_e a_e\nu t/100$.
+These choices can use the preceding a priori bounds, increasing $C$ for bounded sizes.
+
+The extra error in a directional derivative is at most $\nu t C_S/100$ for a tree edge of capacity~$C_S$, since only crossing contributions remain.
+In Lemma~\ref{lem:move} the previous two error bounds add to at most
+$(8/1000+8/256)\nu t C_S$.
+The decrease per unit height is therefore still at least $\nu t C_S/2$, and the stopping bound still uses $2\nu t C_S$.
+The count of moves increases by at most a factor $1/0.99$ in this calculation.
+The bound on total movement uses actual heights and is unchanged.
+The resulting induction justifies the polynomial bounds used to choose the mesh.
+The error from the retained multipliers is charged exactly as before.
+In particular no nearly equal decisions have to be resolved by increasing the precision during the run.
+
+For \algref{first} one can use exact rational tests and round only the shift heights in the same way.
+Even the sum of all the individual rational amounts can be computed exactly with finite precision.
+A common mesh for those sums is also possible by leaving a gap between the move and stop thresholds.
+In \secref{repair} compute the individual floors, check the tree correction and compare the final integral cost with the price bound by exact integer arithmetic.
+
+\subsection{The parallel length changes}
+
+For \secref{wide} take the global size and $H$ large enough to cover the original instance.
+We describe the price calculations in a trial at fixed~$r$.
+Take shift heights on a fine dyadic mesh as above and keep the averages exactly.
+The decrease estimate uses the actual height and the count changes by the same constant factor.
+For the width and amount tables take a second common dyadic mesh of spacing $2^{-C\lceil\log_2^2 H\rceil}$.
+The following observations explain the larger exponent.
+
+\paragraph{Copying a length}
+At any time each length is a lower bound $l_i$ of some arc multiplied by $(1+\beta)^k$ for an integer~$k$.
+A simultaneous raise copies a shortest length and increases its exponent by one.
+Both the length and its starting lower bound lie between inverse-polynomial and polynomial bounds by \secref{wide-moves} and \secref{wide-scale}.
+Thus $|k|=O(p\log H)$.
+This gives a short exact representation even after many copies.
+The stored $g_e$ have a common denominator, since the averaging and mixing step multiplies it by at most $100K$ per scale after including the mesh denominator.
+Taking the slack preserves this property.
+All tree capacities are sums of integer multiples of these slacks.
+For the global sum of $t_e\hat w_e$ one may instead round each product to absolute error at most $1/(100m)$ before summing.
+Use threshold $16n$ with these sums.
+Taking width measurement error below one percent gives true mass above $8n$ on a decrease and at most $32n$ on the tested arcs at a save, as required.
+
+\paragraph{Reading an arc}
+The profits have polynomial magnitude because the costs, number of shifts, shift heights and total doubling factor are polynomially bounded.
+Hence at a refresh $w_e\ge H^{-O(p)}$ by~\eqref{eq:wide-arc}, even before the first length increases.
+All powers in the rational argument of the root have polylogarithmic bit length.
+Enclose the root by bisection, comparing $p$th powers exactly.
+The lower bound on $t_e$ bounds the reciprocal of the root.
+Consequently polylogarithmically many bisections suffice to round both outputs with absolute error at most $p\delta w_e/100$.
+Halve the reporting tolerance in \secref{batch}.
+Using $|\partial_x\log w|\le p/t$ now gives the claimed factor-two width estimate and $|\hat f_e-f_e|\le2p\delta w_e$, including the rounding.
+In fact the width estimate differs by less than one percent.
+The computed slack is at least $w_e/4$ by~\eqref{eq:wide-id}.
+When $|x_e|\le t_e/2$ the stronger bound $s_e(\hat f_e)\ge m_e/2$ follows directly from the power in~\eqref{eq:wide-arc}.
+These are the slack estimates used in the induction.
+
+At successive resets the measured ratios are separated by a factor at least $\sqrt2$ before rounding to powers of two.
+The true ratios at the respective reads therefore differ by a factor at least $1.3$.
+This changes only the constant in the variation charge.
+All residual sums, prices, tree counters, tests involving lengths, and the final check in \secref{isolate} use the represented values exactly.
+In particular a false isolation or a bad tree cannot certify an incorrect flow.
+These observations concern arithmetic in the price method.
+Theorem~\ref{thm:wide} uses the parallel tree construction with its stated arithmetic cost.
+
+\subsection{Random coordinates}
+
+There is a distinction between the finite representation of an update and the cost of the update on a word machine.
+For the variant in \secref{random} one exact implementation is particularly simple.
+Use the dyadic inputs to Lemma~\ref{lem:coords} and recompute the cut capacities as rational sums.
+Use binary upper bounds in choosing $H_0$ and integer bounds for $K$.
+The interpolated penalty derivative and both directions of the mirror map are piecewise linear with rational breakpoints and slopes.
+The test for a square root in a clock can use squared quantities or a dyadic upper bound as specified there.
+Thus all decisions after constructing the cuts, including the binary searches in the position clocks, involve only rational arithmetic.
+The logarithms in the potential need never be evaluated.
+Use the finite random-bit comparisons and abort rule at the end of \secref{random}, including the choice of a saved index.
+For example one can draw this index by rejecting out-of-range bit strings and aborting after $O(\log N)$ rejections, coupling the result to the independent uniform choice.
+
+This implementation has finite bit complexity on each capped attempt.
+It does not establish a nearly linear \emph{bit} bound for the simplified updates.
+Even one interval of $b$ heads can produce the denominator of $(1+\alpha)^{-b}$, and repeated squaring saves operations without shortening this denominator.
+A word bound requires a separate stability argument for the stored derivatives and event times.
+For a nearly linear machine implementation one can use Wice's original algorithm with its own precision analysis~\cite{Wice26}.
+The expected bound for the variant proved here counts arithmetic operations.

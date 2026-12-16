@@ -1,0 +1,186 @@
+% Batched maintenance for one cost scale on the augmented graph
+\subsection{Implementing the price and length changes in parallel}\label{sec:batch}
+
+A price change can affect nearly all the arcs even when its magnitude is tiny.
+We need the stored gradient to be accurate only when we use it.
+A different difficulty arises before a change, when we must find all sufficiently short arcs crossing a proposed cut.
+We will use the same lists of tree paths for both tasks.
+
+Fix a cost scale.
+The input $\vect g$ from the preceding scale fixes the positive base weights $a_e=s_e(g_e)$.
+We use
+\[
+	t_e\ge\frac{\lambda}{B a_e},\qquad
+	\tau=\frac{\delta\lambda}{B}.
+\]
+Write $H_*$ for an upper bound on the diameter of a single tree construction and $h_*=2(r+1)H_*$ for the bound after the replacements.
+Assume $r,H_*$ are polylogarithmic, all lists and operation counts are polynomially bounded, and the static construction has polylogarithmic depth.
+As in \secref{implementation}, tree capacities are the exact sums of the input weights using each tree edge.
+For a tree edge~$i$, write $C_i$ for this capacity and $C=4C_i$ for the denominator used in the test.
+The input to a replacement consists of the marked root paths and the positive additions as chords.
+
+\begin{lemma}\label{lem:batch}
+	Suppose there are $A_0$ successive actions, each a price shift, a length update on a batch of arcs, or a save.
+	Group the first length rule with the preceding action or with initialization.
+	Let $J_0$ count queries for short crossing arcs.
+	Let $S_0$ count the input arcs, all records scanned to find the additions, and the inputs to all tree constructions.
+	Let $U_0$ count all individual length updates, including local raises, and all arcs scanned in global length tests or changes.
+	Let $\mathcal P=\sum C|h|\le\mathcal L$ sum the charges for price shifts alone.
+	Excluding the work internal to static constructions, the work is
+	\[
+		\softO\left(S_0+U_0+A_0+\frac{B J_0}{\lambda}
+			+\frac{\mathcal P}{\tau}\right).
+	\]
+	The depth is $\softO(1+A_0+J_0)$ if each sequence of local raises at fixed prices takes polylogarithmically many parallel rounds.
+	The stored profits satisfy $|\widehat x_e-x_e|\le\delta t_e$ at each test.
+\end{lemma}
+
+\begin{proof}
+	Our basic operations on lists and heaps can all be performed in batches.
+	We use sorting and prefix sums to group updates by destination, add them or discard duplicates, and allocate consecutive slots for their outputs.
+	For example, to copy prefixes of many lists, first take prefix sums of their lengths, then find the source of each output slot by binary search.
+	Even comparison sorting takes polylogarithmic depth and nearly linear work by merging sorted halves in parallel, using binary searches for the ranks in the opposite half.
+	Break ties by index.
+
+	Use a complete binary tree of minima or maxima over a fixed array for each heap.
+	For a batch of changed leaves, group the affected parents at each height and recompute each once.
+	To report all leaves below a threshold in a minimum heap, descend in parallel from the root, continuing only at nodes whose minimum qualifies.
+	The visited nodes are on paths to answers or are siblings of such nodes, apart from the root.
+	Thus a query costs polylogarithmic depth and polylogarithmic work per answer plus one root test.
+	These implementations use exclusive writes.
+
+	\paragraph{Tree changes and signs}
+	Keep one array per construction with a slot for each of its edges.
+	An edge represents a test only while live.
+	Store the sum of $\matr A\widehat{\vect f}-\vect d$ below each live edge, using zero residual at auxiliary vertices.
+	A maximum heap on each array stores the absolute sums divided by the test denominators, omitting suspended slots.
+	Compare the at most $r+1$ maxima and use the sign of the winning sum for the downhill shift.
+	An arc refresh adds the change in $\widehat f_e$ to the head's root path and subtracts it from the tail's.
+	Group these updates by edge before changing the heaps.
+
+	At a replacement, follow the endpoint paths and deduplicate the marked vertices.
+	Subtract from each marked vertex's subtree sum the sums of just its marked children.
+	This leaves its own residual and the sums of all its hanging branches.
+	Use this value at the corresponding leaf of the new tree.
+	On undo, these leaves still give precisely the needed masses, now at the current stored amounts.
+	In either direction one can form the new subtree sums by listing each mass on its root path and grouping by edge.
+	The same method on paths between endpoints computes capacities.
+	Only marked or newly built edges change status.
+	Store the successive parent pointers at each vertex by layer, appending and deleting only at touched vertices.
+	All this costs polylogarithmic overhead per input item of a construction, regardless of the degrees outside it.
+
+	\paragraph{Reading exact profits}
+	Orient each tree edge from parent to child and store the change in child price minus parent price since its creation.
+	A shift adds its signed height to a single live edge.
+	When suspending edge~$i$, save its current value~$o_i$.
+	The new edges start at zero.
+	On undo, add the signed sum along the replacing path~$P_i$ to~$o_i$.
+	Undo later layers first, so that this path is live.
+	These operations also give exact reads without undo.
+	Between any two old vertices, take the signed offsets of the suspended edges on their old simple path and add the difference in the next tree.
+	Indeed the paths replacing the removed edges give a walk, and opposite traversals cancel, as in~\eqref{eq:path}.
+	One simple path per version therefore suffices.
+	Add the resulting price change to the initial profit for an arc, or use one fixed reference vertex to recover prices up to translation.
+
+	\paragraph{Scheduling profit reads}
+	Use the signed reports of \secref{reports}, with local tolerance
+	\[
+		\tau_0=\frac{\tau}{4(r+2)h_*}.
+	\]
+	Here we spell out how to batch these reports.
+	An original arc~$e$ of weight $C_e=a_e$ subscribes to its base path with offset zero.
+	A suspended edge~$i$ of capacity $C_i$ subscribes to its replacement path~$P_i$.
+	Each publisher~$k$ has a fixed list of subscribers for its entire lifetime, formed at its construction.
+	Chords count toward capacities but require no subscriptions.
+	Consequently
+	\[
+		\sum_{i:\,k\in P_i} C_i\le C_k .
+	\]
+	This bound holds even if some subscriptions later cancel in a signed sum.
+
+	Let $\pi_i$ be a published signed difference, exact on live edges.
+	Let $F_i$ accumulate its absolute changes.
+	A recomputation sets $\pi_i=o_i+\sum_{k\in P_i}\pm\pi_k$ and replaces the deadlines on its path by
+	$F_k+\tau_0/(H_* C_i)$.
+	Initially all publications and counters are zero, with these deadlines for the original arcs.
+	Insert the same deadlines at suspension, when $\pi_i=o_i$ and the new path contributes zero.
+	Each publisher keeps its deadlines in a minimum heap with one slot per subscriber.
+	When its counter increases, enumerate all reached deadlines.
+	Give original arcs rank one and edges created in layer~$j$ rank $j+2$, starting at layer zero.
+	Process ranks in decreasing order, collecting and deduplicating the due subscribers of each rank before recomputing them.
+	All their publishers have higher rank, so each subscriber is processed at most once in this pass.
+	Change every deadline of such a subscriber, including on publishers that did not move.
+	When undoing a layer, force publication of the exact restored values, retaining their counters and the deadlines of their subscribers.
+	Discard only the subscriptions to edges of the deleted construction.
+	Propagate the changes through surviving ranks before another test.
+
+	On completion the local discrepancy is at most $\tau_0/C_i$ by the path length bound.
+	Insert these discrepancies as additional offsets in the signed path identity.
+	On a path between the endpoints of arc~$e$, each surviving tree edge has capacity at least~$a_e$ by cut domination.
+	Thus the original publication differs from the exact price change by at most
+	$(1+r h_*)\tau_0/a_e\le\tau/(4a_e)$.
+	Refresh the profit by an exact read whenever the original arc republishes or its length changes.
+	Keep this reading separate from its publication.
+	Between consecutive refreshes the publication is unchanged, so at any test
+	\[
+		|x_e-\widehat x_e|\le \frac{\tau}{2a_e}\le\delta t_e .
+	\]
+
+	To count the reports let $V_i$ be the total variation of $\pi_i$ over the lifetime of index~$i$ and $\operatorname{rk}(i)$ its rank.
+	Direct changes on live edges cost at most $\mathcal P$ in capacity times variation.
+	Every other change, including the final publication on undo, is bounded by the variations on the subscribed path since the preceding recomputation or suspension.
+	The charged intervals for a fixed subscription are disjoint.
+	Using the capacity bound and the decrease of rank gives
+	\[
+		\sum_i \operatorname{rk}(i) C_i V_i
+		\le (r+2)\mathcal P+\sum_k(\operatorname{rk}(k)-1)C_kV_k,
+		\qquad
+		\sum_i C_iV_i\le(r+2)\mathcal P .
+	\]
+	Each reached deadline uses at least $\tau_0/H_*$ in publisher variation times the subscriber capacity.
+	The same disjointness bounds the number reached by $H_*(r+2)\mathcal P/\tau_0$.
+	All forced restorations are charged to the constructions.
+
+	\paragraph{Short crossing arcs}
+	For a proposed cut with denominator~$C$ find all crossing arcs with $t_e\le1/(4C)$.
+	By the length lower bound these must have $a_e\ge q:=4\lambda C/B$.
+	Starting at the selected tree edge, follow subscriber lists toward the original arcs, retaining only subscribers of capacity at least~$q$.
+	At construction sort each list by decreasing capacity so one binary search identifies the prefix to copy.
+	At each distance from the starting edge, even counting repeated occurrences, total capacity is at most~$C$ by the subscriber bound.
+	There are at most $C/q=B/(4\lambda)$ surviving occurrences per distance and at most $r+1$ descents.
+
+	Every crossing arc occurs in this search if $a_e\ge q$.
+	Indeed, expanding its base path gives a walk that must traverse the selected edge.
+	Follow one such occurrence backward.
+	Every intervening capacity is at least~$a_e$ by the subscriber bound.
+	Conversely some walks use the selected edge in both directions and cancel.
+	Deduplicate the candidate arcs and keep just those of the required length with exactly one endpoint below the selected edge, testing this on the two current root paths.
+	This search suffices to decide whether the minimum crossing length is below $1/(8C)$ and, if so, to find every crossing arc shorter than twice that minimum.
+
+	\paragraph{Completing an action}
+	Use a minimum heap over the stored masses $t_e\widehat w_e$ and a separate binary tree summing the stored masses on arcs eligible for shrinking, with zero contribution from ineligible arcs.
+	After a price change process all due reports before any length tests.
+	After each elementary length change evaluate the stored quantities at the exact current profit.
+	Enumerate all stored masses below $\lambda/4$ and process the corresponding local raises in parallel, refreshing and checking the width estimate after every raise.
+	Only the affected arcs can need another raise at fixed prices.
+	For raises by the factor $1+\beta$, polynomial upper and lower bounds on lengths give $O(p\log H)$ rounds.
+	Keep the changes of each arc in their order, even when the new tree will use only the last estimate.
+
+	Accumulate all reset charges and clock advances before rebuilding.
+	If any boundary was crossed, undo the suffix from the earliest layer due.
+	Reports on undo may require more refreshes, local raises and resets.
+	Include their charges and undo any additional layers due before building the suffix once.
+	Each repetition removes at least one layer, so at most $r$ occur.
+	No intervening state is used for a price move or save.
+	For the scans, append reset identifiers to the layer logs by prefix sums and append each arc once to each list of crossed variation thresholds.
+	An earlier surviving layer's additions can be read by binary search in its sorted array of arc identifiers.
+	Clearing a log only changes its starting index.
+
+	Finally, maintain a second copy of the exact price differences, multiplying a shift after $\ell$ saves by $K-\ell$ in this copy.
+	Each later save should count that shift once.
+	For each stored amount add the old value times the number of saves since its previous assignment to an accumulator before overwriting it.
+	Close all accumulators in parallel after the last save.
+	Reading all terminal prices once and dividing the totals by~$K$ gives the averages, adding the starting prices to the averaged changes.
+	Thus recording a save itself requires no scan.
+	All processing other than the listed scans, edits, searches and reports costs polylogarithmic work per action, proving the bounds.
+\end{proof}

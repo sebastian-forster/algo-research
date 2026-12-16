@@ -1,0 +1,74 @@
+\section{Deriving the weight bound from the regret theorem}\label{sec:blackbox}
+
+Theorem~2.4 of Arora, Hazan and Kale (AHK) suffices for the move count of \algref{first}.
+It even gives a bound that retains the objective gap at the last prices.
+We need one extra expert to pass from probabilities to arbitrary positive weights.
+
+\begin{lemma}\label{lem:ahk}
+	Let $w_0,\ldots,w_k$ be positive vectors on $q$ coordinates with
+	$w_{j+1,e}=w_{j,e}(1+h_{j,e})$ and $\|h_j\|_\infty\le\lambda\le1/2$, where $\lambda>0$.
+	For $U(w)=\sum_e(w_e-1-\log w_e)$,
+	\begin{equation}\label{eq:terminal}
+		\sum_{j<k}(\one-w_j)^\top h_j
+		\le U(w_0)-U(w_k)+\lambda\sum_{j<k}\|h_j\|_1 .
+	\end{equation}
+\end{lemma}
+
+\begin{proof}
+	Fix the whole sequence and let $W_j=\sum_e w_{j,e}$.
+	Give an extra expert a constant weight $H>0$ and zero cost.
+	Use the distributions and costs
+	\[
+		p_j=\frac{(w_j,H)}{W_j+H},\qquad
+		p=\frac{(\one,H)}{q+H},\qquad
+		\ell_j=(-h_j/\lambda,0).
+	\]
+	These are exactly the iterates of AHK Figure~2 on the full simplex, starting at $p_0$ with learning rate $\lambda$.
+	The projection does nothing and the costs lie in $[-1,1]$.
+	By AHK Theorem~2.4~\cite[pp.~130--131]{AroraHK12},
+	\[
+		\sum_{j<k}(p_j-p)^\top\ell_j
+		\le \frac{\KL(p\Vert p_0)}{\lambda}
+		+\lambda\sum_{j<k}p^\top|\ell_j|.
+	\]
+	Multiply by $\lambda(q+H)$.
+	The left side becomes $\sum_j(\one-\tfrac{q+H}{W_j+H}w_j)^\top h_j$.
+	The last term becomes $\lambda\sum_j\|h_j\|_1$, and
+	\[
+		(q+H)\KL(p\Vert p_0)
+		=(q+H)\log\frac{W_0+H}{q+H}-\sum_e\log w_{0,e}
+		\longrightarrow U(w_0).
+	\]
+	Taking $H\to\infty$ for this finite sequence proves~\eqref{eq:terminal} without the term $-U(w_k)$.
+
+	To recover that term, apply the bound just proved to $v_{j,e}=w_{j,e}/w_{k,e}$.
+	The relative changes $h_j$ stay the same and $v_k=\one$.
+	Since $\sum_{j<k}v_j^\top h_j=\one^\top(v_k-v_0)$, we get
+	\[
+		\sum_{j<k}\one^\top h_j\le
+		\sum_e\log(w_{k,e}/w_{0,e})+\lambda\sum_{j<k}\|h_j\|_1.
+	\]
+	Subtract $\sum_{j<k}w_j^\top h_j=\one^\top(w_k-w_0)$ to conclude.
+\end{proof}
+
+All distributions in this proof are for analysis only.
+The auxiliary run can replay any fixed prefix of the actual algorithm, even when the algorithm chose its cuts adaptively.
+It requires no extra sampling, knowledge of future prices or representation of an infinite weight in the implementation.
+
+
+Apply the lemma with $w_j=\vect\omega(\vect P_j)$ in \secref{weights} and $\lambda=\eta$ in \algref{first}.
+The left side sums the gains, each greater than $2\eta^2$.
+Since $\norm{\vect h_j}_1\le\eta$, the last term costs at most $\eta^2$ per step.
+The difference of the two potentials is at most~$G$.
+This proves the same iteration bound as the elementary argument.
+For the penalized objective let $h$ be the shift height of Lemma~\ref{lem:move}.
+Since $1-p_e\ge\sigma/2$ and $\mu_e\ge1$, the feedback has one-norm at most $2Ch/\sigma$.
+Use this as $\lambda$ for one step, so the regret error is at most $4(Ch)^2/\sigma^2$.
+This is less than $\nu t Ch/100$ by the choice of~$L$.
+Add the changes in the penalties, using the curvature and derivative error bounds in Lemma~\ref{lem:move}.
+These errors together still use less than half the gain.
+
+This argument invokes the regret bound itself.
+The LP algorithm of AHK~\cite[Theorem~3.3]{AroraHK12} requires a bounded oracle on distributions over constraints and averages primal answers.
+The proof of \algref{first} instead certifies the last prices using their level sets.
+The continuous proposal law in \secref{weights} has unbounded gains and by itself does not meet the finite theorem's hypotheses.

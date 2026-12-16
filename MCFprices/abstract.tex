@@ -1,0 +1,14 @@
+\begin{abstract}
+	We study exact minimum-cost flow in several models of computation.
+	In the sequential, single-processor setting, we give a deterministic algorithm using $\softO(n^2)$ bit operations on simple directed graphs with $n$ vertices and polynomially bounded integer data.
+	In each refinement we construct a family of cuts to serve as coordinates for changes in vertex prices.
+	Given these cuts, the optimization takes deterministic nearly linear time.
+
+	On general graphs with $m$ arcs, a randomized arithmetic PRAM algorithm uses $m^{1+o(1)}$ work and $n^{1+o(1)}$ depth after isolated vertices are removed.
+	On planar graphs a randomized word PRAM algorithm uses $\softO(n)$ work and $\softO(\sqrt n)$ depth.
+	Both algorithms are always correct, and the bounds hold with high probability.
+
+	Two parties holding disjoint arc sets can compute a common integral optimum deterministically with $O(n\log^4 n)$ bits of communication, each learning the flow on its own arcs.
+	Even the cost alone requires $\Omega(n\log n)$ bits with bounded error.
+	In Broadcast CONGEST we give a deterministic $\softO(n)$-round algorithm.
+\end{abstract}

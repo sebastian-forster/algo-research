@@ -1,0 +1,27 @@
+\begin{figure}[htb]
+	\centering
+	\begin{tikzpicture}[drawing,x=1.27cm,y=.81cm]
+		\foreach \i in {0,...,8}{
+			\draw[tick,dotted] (\i,.14)--(\i,3.8);
+			\node[faint,below] at (\i,0) {\i};
+		}
+		\foreach \j/\len in {1/4,2/2,3/1}{
+			\node[left] at (-.14,4-\j) {Layer $\j$};
+			\pgfmathtruncatemacro{\many}{8/\len-1}
+			\foreach \i in {0,...,\many}
+				\draw[network,fill=network!7,rounded corners=2pt]
+					(\i*\len+.035,3.72-\j) rectangle ++(\len-.07,.56);
+		}
+		\draw[change,very thick,-{Stealth}] (.08,3)--(3.91,3);
+		\draw[room,very thick,-{Stealth}] (4.08,2)--(5.91,2);
+		\foreach \i/\name in {1/R,2/S,3/S,4/R,5/S,6/S,7/R,8/S}
+			\node[above] at (\i,3.5) {\name};
+	\end{tikzpicture}
+	\caption{An excerpt starting at a multiple of eight, with $b=2$ and three layers.
+		A reset (R) or a saved price vector (S) advances the clock.
+		Suppose the first reset takes an arc past the layer-one threshold.
+		Its old record (orange) expires at tick four.
+		A new record for it can now start in layer two (green).
+		The labels below give elapsed ticks.}
+	\label{fig:clock}
+\end{figure}

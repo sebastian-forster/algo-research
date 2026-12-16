@@ -1,0 +1,596 @@
+% Reducing the number of sequential decisions for general graphs
+\section{Parallel price changes on general graphs}\label{sec:wide}
+
+Our sequential bound on the number of successive price changes scales with the number of arcs.
+Even if every change took a single parallel step, this bound would say little about speedup.
+The split formulation suggests a reason for the dependence on~$m$.
+By introducing a private vertex for every arc, we also added one balance equation per arc to the progress analysis.
+
+To prove Theorem~\ref{thm:wide} we return to the graph just after adding the star in \secref{scaling}.
+We keep one price per vertex.
+Instead of introducing a private price, we give each arc an adjustable length.
+The length determines how far prices can move before the flow on that arc responds sharply.
+If a single short arc prevents a substantial move across a cut, we lengthen the shortest arcs crossing the cut together.
+We charge the change to a spanning tree, which has only $n$ edges after we add the star.
+The algorithm never needs to find this tree.
+
+First we bound the number of price and length changes.
+We then show that the average of the tentative amounts is close to a feasible flow.
+We use the remaining slack of the average as the base weights of the next scale.
+Finally we implement the changes in batches, using the parallel tree construction of Agarwal et al.~\cite{AKLP24}.
+Throughout this section we use the arithmetic CREW PRAM of Theorem~\ref{thm:wide}.
+We can simulate concurrent writes by sorting requests and choosing one writer in each group, with polylogarithmic overhead.
+
+\subsection{The cost of reserving room}
+
+Write $m_0$ for the input arc count, retaining this count for probability bounds, isolation, padding and resource limits.
+In the analysis of one scale, $m$ counts the arcs after preprocessing and adding the star.
+We include the star even when the original midpoint was feasible.
+There are $n+1$ vertices and $2n\le m\le m_0+2n=O(m_0)$ arcs.
+The midpoint~$\vect m$ sends $m_e=u_e/2$ units on each arc and meets all balances.
+Use the unsplit incidence matrix~$\matr A$ from \secref{scaling}, now including the star.
+We first make a small random perturbation of the integer costs, described in \secref{isolate}.
+Use $\vect c$ and $\OPT$ for the resulting costs and optimum.
+Take a power of two $H\ge 100(m_0+m+\sum_e u_e(1+|c_e|))$ of polynomial size.
+Double the cost multiplier $T$ from $H^{-1}$ through $H^6$.
+Let $p$ be the smallest power of two at least $100\log_2 H$.
+Set $\theta=2^{-p}$ and $\mu_e=(1-\theta)m_e$.
+
+For prices $\vect y$, the profit per unit on arc~$e$ is $x_e=\vect a_e\tran\vect y-Tc_e$.
+If we maximize profit on this arc alone, the best change from the midpoint earns $m_e|x_e|$.
+A tiny change of sign can therefore take us from zero flow to full capacity.
+Smooth this choice by using the profit $\mu_e R_e$ instead, where
+\[
+	R_e=(x_e^p+t_e^p)^{1/p},\qquad t_e>0 .
+\]
+This approximates the larger of the length and the absolute profit per unit.
+Repeated square roots suffice.
+Differentiate with respect to profit and length to get a tentative amount and a width,
+\begin{equation}\label{eq:wide-arc}
+	f_e=m_e+\mu_e(x_e/R_e)^{p-1},\qquad
+	w_e=\mu_e(t_e/R_e)^{p-1}.
+\end{equation}
+\begin{figure}[htb]
+	\centering
+	\begin{tikzpicture}[drawing,x=2.65cm,y=1.2cm]
+		\foreach \i in {-2,-1,0,1,2}{
+			\draw[tick,densely dotted] (\i,0) -- (\i,2.1);
+			\node[below] at (\i,0) {$\i$};
+		}
+		\foreach \i in {0,1,2}{
+			\draw[tick] (-2.05,\i) -- (2.05,\i);
+			\node[left] at (-2.05,\i) {$\i$};
+		}
+		\node[right] at (2.08,0) {$x/t$};
+		\fill[room!13] plot[domain=-2:2,samples=161] (\x,{1+(255/256)*((\x)^7+.5)/(1+(\x)^8)^(.875)})
+			-- plot[domain=2:-2,samples=161] (\x,{1+(255/256)*((\x)^7-.5)/(1+(\x)^8)^(.875)}) -- cycle;
+		\draw[network,very thick] plot[domain=-2:2,samples=161] (\x,{1+(255/256)*(\x)^7/(1+(\x)^8)^(.875)});
+		\draw[room,dashed,very thick] plot[domain=-2:2,samples=161] (\x,{(255/256)/(1+(\x)^8)^(.875)});
+		\draw[network,very thick] (-1.9,2.52) -- (-1.57,2.52) node[right] {$f$};
+		\draw[room,very thick,dashed] (-.98,2.52) -- (-.65,2.52) node[right] {$w$};
+		\filldraw[fill=room!13,draw=room!45] (0,2.41) rectangle (.26,2.63);
+		\node[right] at (.3,2.52) {$[f-w/2,f+w/2]$};
+	\end{tikzpicture}
+	\caption{An arc of capacity two, drawn with $p=8$.
+		At zero profit the arc is half full and has nearly one unit of width.
+		At high profit it is almost full and its width is tiny.
+		The shaded interval fits between the bounds even where the response turns sharply.}
+	\label{fig:widths}
+\end{figure}
+
+Write $s_e(v)=\min(v,u_e-v)$ for slack.
+Dropping the subscript, the two facts we need are
+\begin{equation}\label{eq:wide-id}
+	\mu R=x(f-m_e)+tw,\qquad s(f)\ge w/2 .
+\end{equation}
+The identity follows by substitution.
+For the inequality apply $a^{p-1}b\le((p-1)a^p+b^p)/p$ to $(|x|/R,1)$ and $(t/R,1/2)$ and add.
+This gives $|f-m_e|+w/2\le\mu(1+2^{-p}/p)\le m_e$.
+Thus the \emph{mass} $tw$ measures how much of the smoothed profit we forgo while keeping room for corrections.
+
+We record two derivative bounds.
+At fixed~$t$ we have
+\[
+	0\le \partial_x f
+	=(p-1)\mu |x|^{p-2}t^p/R^{2p-1}\le pw/t .
+\]
+The two partial derivatives of $\log w$ have magnitude at most $p/t$, by direct differentiation.
+In particular a change of at most $t/(100p)$ in either coordinate changes the width by a factor less than two.
+
+\paragraph{Comparing with a feasible flow}
+For a feasible flow~$\vect z$ write $G(\vect z)=T(\vect c\tran\vect z-\OPT)$.
+Move an optimum a fraction $2\theta$ of the way to the midpoint and call the result~$\vect z^\circ$.
+Then $G(\vect z^\circ)<1$.
+Define
+\[
+	F=\sum_e\left(\mu_e R_e-x_e(z_e^\circ-m_e)\right)
+	\ge\theta\sum_e m_e R_e .
+\]
+The linear term is constant during a scale because the two flows balance.
+For any feasible~$\vect z$, cancellation of prices gives
+\begin{align}
+	\sum_e\left(\mu_e R_e-x_e(z_e-m_e)\right)
+	&=F+G(\vect z)-G(\vect z^\circ),\label{eq:wide-gap}\\
+	\sum_e |x_e|s_e(z_e)
+	&\le\sum_e\left(m_e|x_e|-x_e(z_e-m_e)\right)
+	\le 2F+G(\vect z).\label{eq:wide-slack}
+\end{align}
+The last inequality uses $m_e|x_e|\le\mu_e R_e+\theta m_e R_e$.
+By convexity of $R$ this bound on the ordinary duality gap holds also at the average prices with the average~$F$.
+
+\subsection{A progress bound in terms of the number of vertices}\label{sec:wide-moves}
+
+At entry to a scale we know a vector~$\vect g$ close to a feasible flow from the preceding scale.
+Initially $\vect g=\vect m$.
+The base graph of the cut tests has weights $a_e=s_e(g_e)$.
+For constants and parameters use
+\[
+	\lambda=n/m,\quad B=10^9,\quad l_e=\lambda/(B a_e),\quad
+	\beta=1/(100p).
+\]
+Keep $t_e\ge l_e$ throughout the scale.
+This lower bound makes it possible to measure the cost of all changes in units of the fixed weights~$a_e$.
+We will prove that the total mass on arcs stuck at their lower bounds is small \emph{on average}.
+
+The algorithm decreases the function
+\[
+	\Phi=F-\min_{\text{spanning trees }S}\sum_{e\in S}\log t_e
+		-\lambda\sum_e\log t_e .
+\]
+The two logarithmic terms have total coefficient $2n$.
+One protects every short cut and the other protects individual arcs.
+Suppose for now that $a_e\ge H^{-50}$, the lengths initially satisfy their lower bounds, and $F\le 2000n$ at entry.
+This gives $\Phi=O(n\log H)$ from above.
+Also $\Phi\ge F/2-O(n\log H)$.
+Indeed, bound the minimum using any one tree and minimize $\theta m_e t/2-b_e\log t$ with $b_e=\lambda+\ind_{e\in S}$ separately on each arc.
+The minimum is $b_e(1+\log(\theta m_e/(2b_e)))$.
+Thus the total available decrease is $O(n\log H)$ and every $t_e$ is at most $O(n\log H)/\theta$.
+One further consequence is
+\begin{equation}\label{eq:wide-ratio}
+	t_e w_e\ge\lambda/100\quad\Longrightarrow\quad |x_e|\le R_e\le4t_e ,
+\end{equation}
+since $(R_e/t_e)^{p-1}=\mu_e t_e/(t_e w_e)\le 2^p H^{10}$ for sufficiently large~$H$.
+
+\paragraph{Measurements}
+Let $Q$ bound the quality of the current tests.
+We specify $0<\nu<1$ later.
+At a test use $\hat f_e,\hat w_e$ computed at the current length and a profit within $\delta t_e$ of the true one, for $\delta=\nu/(10^5p)$.
+Thus $w_e/2\le\hat w_e\le 2w_e$ and $|\hat f_e-f_e|\le2p\delta w_e$.
+The cut tree represents weights $a_e d_e'$ with multipliers $d_e'\ge1$ and $a_e d_e'\ge\hat w_e/2$.
+In particular its subtree capacity bounds one fourth of the total crossing width.
+For simpler constants below we use $C$ for \emph{four times} the tree capacity, so $C\ge\sum_{\delta(S)}w_e$.
+
+\paragraph{Two rules for lengths}
+First, whenever $t_e\hat w_e<\lambda/4$, multiply $t_e$ by $1+\beta$ and read the arc exactly.
+Repeat in parallel until all arcs pass.
+This establishes $t_e w_e\ge\lambda/8$.
+Each increase costs at most $0.6\beta\lambda$ in~$F$ by the logarithmic derivative bound, since $t_e w_e<\lambda/2$ at the start.
+The last term of~$\Phi$ alone saves $\lambda\log(1+\beta)$.
+The spanning tree term cannot increase.
+The rule terminates after polylogarithmically many parallel rounds by the polynomial length bounds.
+
+Second, let $J$ consist of arcs with $t_e\ge(1+\beta)l_e$.
+If $\sum_{e\in J}t_e\hat w_e>16n$, divide the lengths on~$J$ by $1+\beta$.
+Their true mass exceeds $8n$ and their widths stay at least half as large.
+Hence $F$ falls by at least $\beta\sum_{e\in J}t_e w_e/(2(1+\beta))$.
+The two tree and arc penalties together increase by at most $2n\log(1+\beta)$.
+This leaves a decrease of at least one fifth of $\beta$ times the true mass on~$J$.
+Refresh all changed lengths and return to the first rule.
+
+\paragraph{A cut with a large imbalance}
+Test $\hat{\vect r}=\matr A\hat{\vect f}-\vect d$.
+If $|\hat r(S)|>\nu C$ on some subtree with associated bound~$C$, examine its shortest crossing length~$t_*$.
+
+If $Ct_*<1/8$, raise each crossing length below $(1+\beta)t_*$ to this value.
+We pay at most $2\beta t_* C<\beta/4$ in~$F$.
+The minimum spanning tree cost in the logarithms rises by at least $\log(1+\beta)$.
+Indeed, in a new minimum tree take the path joining the endpoints of an old shortest crossing arc, as in \figref{exchange}.
+Some edge on this path crosses the cut.
+Exchanging it for the old shortest arc gives a candidate tree under the old lengths cheaper by at least $\log(1+\beta)$, even if it is the same edge.
+This operation touches $O(1/\lambda)$ arcs, since each has width at least $\lambda/(8(1+\beta)t_*)$.
+
+\input{fig-exchange}
+
+Otherwise move the prices on~$S$ against the sign of~$\hat r(S)$ by
+\[
+	h=\frac{\nu}{1000p C}.
+\]
+The true directional derivative at the start is at most $-\nu C+2p\delta C$.
+During the shift its change has magnitude at most $2p h C/t_*\le \nu C/4$.
+Consequently the decrease in~$\Phi$ is at least $\nu C h/2$.
+Return to the first rule after either operation.
+
+\paragraph{Savings and movement}
+If no cut violates the test, save the prices and the stored amounts.
+Continue until $K$ saves have occurred, using the layered clock below.
+There are $O(np\log H/\nu^2)$ actions other than saves and the first rule.
+The second rule is invoked only $O(p\log H)$ times.
+For later use put
+\[
+	\mathcal L=\sum_{\text{price shifts}} C h+
+		\sum_{\text{length changes}}\sum_e w_e|\Delta t_e|
+		=O(n\log H/\nu).
+\]
+Here widths are taken immediately before the change.
+Indeed, each price shift pays for $\nu C h/2$.
+Each length rule pays a constant times the weighted length change, by the same comparisons.
+It follows by integrating the derivatives that
+\begin{equation}\label{eq:wide-var}
+	\sum_e a_e^{-1}\operatorname{Var}(w_e)
+		\le O(Bp\mathcal L/\lambda),\qquad
+	\sum_e\operatorname{Var}(t_e w_e)\le O(p\mathcal L).
+\end{equation}
+For the first bound use $1/(a_e t_e)\le B/\lambda$.
+For the second the factor $t_e$ cancels the denominator in the derivative.
+Variations are over the entire scale, even if an arc was never read during some of its changes.
+
+\subsection{The cost of retaining old weights}\label{sec:wide-clock}
+
+Let $r$ be the number of layers and $b$ the base as in \secref{average}, with $K=b^r\ge n$ and $k_j=b^j$.
+The parameters will satisfy
+\begin{equation}\label{eq:wide-pars}
+	r\le \log H,\qquad
+	\nu=1/(Qp^{10}),\qquad b\ge Qp^{10}.
+\end{equation}
+We use these inequalities for sufficiently large inputs.
+
+Start the estimates after the first round of length increases has finished.
+Estimate $\max(1,\hat w_e/a_e)$ by a power of two~$d_e$, rounding in logarithmic scale with the factor-two reset rule of \secref{average}.
+
+Here $d_e$ is indexed by arcs, distinct from vertex demands.
+Reset at equality on either side as well, so an estimate of two drops to one if the measured ratio reaches one.
+Charge the initial value and the sum of the old and new values at each reset to~$v_e$.
+Then
+\[
+	V_*=\sum_e v_e=O(m+Bp(n\log H+\mathcal L)/\lambda).
+\]
+To see this, note that $\hat w_e$ at each measurement is a true width at that time.
+The reset charges after initialization are covered by~\eqref{eq:wide-var} as in~\eqref{eq:mass}.
+For initialization, $t_e w_e\le p\mu_e(R_e-|x_e|)$ by factoring $R_e^p-|x_e|^p$.
+Their sum is at most $pF=O(pn\log H)$.
+Use $1/a_e\le B t_e/\lambda$ again.
+
+Build the layers initially and after each batch, using the following changes to \algref{average}.
+\begin{itemize}
+	\item Start with multiplier one.
+	At layer~$j$ replace the multiplier by the maximum of its current value and~$d_e$ on every arc with $v_e\le k_j$, and on every arc for $j=r$.
+	Only positive additions are stored.
+	Let $d_e'$ denote the resulting multiplier.
+	\item Advance the clock by one after each iteration, including one ending in a save, and by $\lambda$ per reset.
+	Layer~$j$ is due if any multiple of $K/k_j$ lies in the interval open at the old reading and closed at the new one.
+	Group all increases under the first rule with the preceding action.
+	Rebuild the suffix due at the end of the batch.
+	The last layer is always rebuilt before the next test.
+\end{itemize}
+Consequently $d_e'\ge d_e$ at every test.
+At a save put $E_e=(d_e'-d_e)_+$.
+The proof of Lemma~\ref{lem:exposure}, with threshold $k_j$, shows
+\[
+	\overline E_e\le 2r ,
+\]
+where a bar denotes the average over saves.
+Indeed a lifetime of layer~$j$ contains at most $K/k_j$ saves, including one that triggers a rebuild.
+
+At a save write $W=\sum_e t_e w_e$.
+We need the following bound on the cost of the excess in profit units,
+\begin{equation}\label{eq:wide-ex}
+	\overline{\sum_e E_e a_e |x_e|}
+		\le 16 r\overline W+O(p\mathcal L/b).
+\end{equation}
+Consider an addition that set the multiplier to~$z>1$ at the start of a lifetime~$I$.
+Build only after the first length rule and any refreshes on undo are complete.
+Since $z\ge2$ and equality at a reset threshold triggers a reset, the measured ratio $\hat w_e/a_e$ exceeds $z/2$.
+Thus at installation $z a_e\le 4w_e$ by the measurement and rounding guarantees.
+Use~\eqref{eq:wide-ratio} at installation, denoted by subscript~$0$.
+Then at any save during this lifetime,
+\[
+	z a_e|x_e|\le 16(t_e w_e)_0+z a_e\operatorname{Var}_I x_e
+	\le 16t_e w_e+16\operatorname{Var}_I(t_e w_e)+z a_e\operatorname{Var}_I x_e .
+\]
+For a fixed layer the last terms sum to at most $\mathcal L$ over arcs and lifetimes, since the represented multiplier stays at least~$z$ and the crossing weight is charged at every shift.
+The middle terms sum to $O(p\mathcal L)$ by~\eqref{eq:wide-var}.
+Multiply these bounds by $1/k_j$ for the fraction of saves in one lifetime.
+The first term costs at most $16\overline W$ per layer.
+Summing proves~\eqref{eq:wide-ex}, since every positive excess is covered by some installation.
+
+\subsection{Passing from one scale to the next}\label{sec:wide-scale}
+
+The stored amounts need not balance at any save.
+We will prove that their average, with a small contribution from the preceding scale, is close enough to a feasible flow.
+The latter flow is used only for analysis.
+
+\begin{lemma}\label{lem:wide-scale}
+	After each scale we can compute~$\vect g^+$ with positive slack, and there is a feasible flow~$\vect z^+$ such that
+	\[
+		|g_e^+-z_e^+|\le s_e(g_e^+)/100,\qquad
+		\overline F+G(\vect z^+)\le1000n .
+	\]
+\end{lemma}
+\begin{proof}
+	Write $\vect g,\vect z$ for the preceding pair, initially both the midpoint.
+	At the first scale use zero prices and lengths $l_e$, giving $F\le 2T\sum_e m_e|c_e|+n/B$.
+	At subsequent scales double the average saved prices and start the lengths at the new lower bounds.
+	We justify this initialization below.
+
+	\paragraph{Recovering feasibility in the analysis}
+	At a save the tree tests and Lemma~\ref{lem:test} bound the absolute imbalance of every cut by $4\nu Q$ times the represented capacity.
+	By the max-flow min-cut theorem there exists a signed correction~$\vect e$ making $\hat{\vect f}+\vect e$ balance, with
+	\[
+		|e_i|\le 4\nu Q a_i d_i'
+		\le 4\nu Q\left((2+E_i)a_i+4w_i\right).
+	\]
+	Here $i$ indexes arcs.
+	The corrected amounts can violate individual bounds.
+	Set $\xi=1/100$ and take
+	\[
+		\vect g^+=(1-\xi)\overline{\hat{\vect f}}+\xi\vect g,\qquad
+		\vect z^+=(1-\xi)\overline{\hat{\vect f}+\vect e}+\xi\vect z .
+	\]
+	By concavity of slack and~\eqref{eq:wide-id},
+	\[
+		a_i^+=s_i(g_i^+)\ge \xi a_i+(1-\xi)\overline w_i/4.
+	\]
+	Consequently the maximum relative discrepancy increases by at most
+	$4\nu Q((2+2r)/\xi+16)$ per scale, using $\overline E_i\le2r$.
+	Even after $1+7\log_2 H$ scales this is below $1/100$.
+	Thus $\vect z^+$ is feasible and $a_i^+\ge H^{-50}$ since $a_i$ starts at least $1/2$.
+
+	\paragraph{Paying for arcs at their lower bounds}
+	At a save the second length rule did not apply.
+	Hence
+	\[
+		W\le32n+(2\lambda/B)\sum_i w_i/a_i .
+	\]
+	We claim that for any feasible~$\vect h$,
+	\begin{equation}\label{eq:wide-clamp}
+		\lambda\sum_i s_i(h_i)/a_i
+		\le 4n+128\left(2000n+G(\vect h)/2\right).
+	\end{equation}
+	Initially this follows from $a_i=m_i$.
+	Otherwise look back at the preceding scale.
+	There $a_i\ge(1-\xi)\overline{s_i(\hat f_i)}$.
+	At each old save with $|x_i|\ge t_i/2$ we have
+	\[
+		\lambda/s_i(\hat f_i)\le4\lambda/w_i\le32 t_i\le64|x_i|.
+	\]
+	At the remaining saves $|\hat x_i|\le(1/2+\delta)t_i$, so $s_i(\hat f_i)\ge m_i/2$ by~\eqref{eq:wide-arc}.
+	Apply Jensen's inequality for the reciprocal to the average slacks.
+	The latter saves contribute at most $4n$ since $s_i(h_i)\le m_i$.
+	For the others use~\eqref{eq:wide-slack} at the preceding scale, where the average $F$ was at most $1000n$ and the cost multiplier half as large.
+	This proves~\eqref{eq:wide-clamp}.
+
+	Now use $\overline w_i\le 5s_i(z_i^+)$ and apply~\eqref{eq:wide-clamp} to~$\vect z^+$.
+	With $B=10^9$ this gives
+	\begin{equation}\label{eq:wide-mass}
+		\overline W\le 33n+G(\vect z^+)/100 .
+	\end{equation}
+
+	\paragraph{Paying for imbalance}
+	For a balanced vector~$\vect v$ denote the left side of~\eqref{eq:wide-gap} by $D(\vect v)$.
+	This identity uses only balance and hence applies to $\hat{\vect f}+\vect e$ as well.
+	Use~\eqref{eq:wide-id}, the measurement error and the correction bound to get
+	\[
+		D(\hat{\vect f}+\vect e)
+		\le W+\sum_i |x_i|
+		\left(2p\delta w_i+4\nu Q((2+E_i)a_i+4w_i)\right).
+	\]
+	Here $\sum_i w_i |x_i|\le4W$ by~\eqref{eq:wide-ratio}.
+	Also $\sum_i a_i|x_i|\le2(2F+G(\vect z))$ by~\eqref{eq:wide-slack}, since $s_i(z_i)\ge .99a_i$.
+	We have $G(\vect z)\le2000n$ at the doubled scale, including the trivial initial case.
+	Average and use~\eqref{eq:wide-ex} to obtain
+	\[
+		\overline{D(\hat{\vect f}+\vect e)}
+		\le 2\overline W+\overline F/100+n .
+	\]
+	Indeed the excess terms contribute at most $64r\nu Q\overline W+O(\nu Q p\mathcal L/b)$.
+	The latter summand is $O(n Qp\log H/b)=o(n)$ by~\eqref{eq:wide-pars}.
+	All other error coefficients are $O(p\delta+\nu Q)$.
+
+	By~\eqref{eq:wide-gap} the price term cancels before averaging the varying balanced vectors.
+	Therefore
+	\[
+		\overline F+G(\vect z^+)
+		\le 1+(1-\xi)\overline{D(\hat{\vect f}+\vect e)}
+			+\xi(\overline F+2000n).
+	\]
+	Substitution of~\eqref{eq:wide-mass} bounds the right side by
+	$88n+(\overline F+G(\vect z^+))/50$, proving the claim.
+
+	\paragraph{Initializing the next lengths}
+	Finally $a_i^+\ge(1-\xi)\lambda\overline{(1/t_i)}/32$ by the mass floor at saves.
+	Thus $\lambda/(B a_i^+)\le\overline t_i$.
+	Doubling the average prices doubles average profits per unit.
+	By monotonicity in the lengths, convexity and homogeneity of~$R$, the next initial $F$ is at most $2\overline F$.
+	This proves the hypotheses used at the start of \secref{wide-moves} and completes the induction.
+\end{proof}
+
+
+\begin{algorithm2e}[htb]
+	\caption{One parallel scale on the graph with the star}\label{alg:wide}
+	Set $a_e=s_e(g_e)$ and $t_e=\lambda/(B a_e)$, and evaluate all amounts and widths\;
+	Apply the first length rule in parallel and build all layers\;
+	\While{fewer than $K$ saves have occurred}{
+		\eIf{the second length rule applies}{
+			Shrink the eligible lengths in parallel\;
+		}{
+			\eIf{some subtree satisfies $|\hat r(S)|>\nu C$}{
+				Find the crossing arcs of length at most $1/(4C)$\;
+				\eIf{one has length $t_*<1/(8C)$, taking the shortest}{
+					Raise the crossing lengths below $(1+\beta)t_*$ to this value\;
+				}{
+					Shift prices on $S$ by $-\sgn(\hat r(S))\nu/(1000p C)$\;
+				}
+			}{
+				Save the prices and stored amounts\;
+			}
+		}
+		Refresh due measurements, apply the first length rule and process the clock\;
+	}
+	\Return average saved prices and $(1-\xi)\overline{\hat{\vect f}}+\xi\vect g$\;
+\end{algorithm2e}
+
+\input{batch}
+
+\subsection{Recovering and verifying an integral optimum}\label{sec:isolate}
+
+Lemma~\ref{lem:wide-scale} gives amounts close to a feasible flow of low cost.
+If the integral optimum is unique, these amounts identify the arcs at their bounds.
+To obtain uniqueness we use the isolation argument of Klivans and Spielman~\cite[Lemma~4]{KlivansS01}.
+
+Write $\vect c^0$ for the original costs including the star and $U=\sum_e u_e$.
+Independently choose integer weights $q_e$ uniformly from $1$ through a power of two $R_0\ge m_0^3 U$ of polynomial size.
+Use costs $c_e=(1+R_0 U)c_e^0+q_e$.
+The perturbation cannot reverse a strict comparison between integral flows.
+
+Fix all random choices except $q_e$.
+As a function of $q_e$ the minimum cost of an integral flow is the lower envelope of lines of slopes $0,\ldots,u_e$.
+A tie between different values of the amount on~$e$ occurs only at a change of slope, hence at at most $u_e$ points.
+A union bound gives uniqueness except with probability $U/R_0$.
+
+By integrality, the feasible witness at $T=H^6$ is a convex combination of integral flows.
+When the optimum is unique, the total coefficient on other integral flows is at most $1000n/T$ by Lemma~\ref{lem:wide-scale}.
+Thus the witness differs from the optimum by less than $1/100$ on each arc.
+The computed amounts differ from the witness by at most one percent of their own slack.
+Consequently an amount within $1/4$ of either bound identifies an arc at that bound, and every tight arc is identified.
+Indeed, in the tight case $.99s_i(g_i^+)<.01$ and the nearby bound is the same.
+In the interior case $1.01s_i(g_i^+)>.99$.
+Set the identified arcs to their bounds.
+The remaining arcs form an undirected forest, since on any cycle of strictly interior arcs we could change the flow in either direction, contradicting uniqueness or optimality.
+Solve the remaining balance equations on this forest by subtree sums.
+These steps take nearly linear work and polylogarithmic depth by parallel tree operations.
+For instance one can find a spanning forest by hooking along minimum outgoing identifiers, deleting one pointer of each two-cycle while keeping its undirected edge and contracting by pointer doubling.
+Reject the attempt if an edge remains outside the forest.
+Euler tours and parallel prefix sums give the subtree totals.
+
+Check feasibility, integrality and the strict inequality
+\[
+	\frac1T\sum_e\left(m_e|\bar x_e|-\bar x_e(z_e-m_e)\right)<1
+\]
+for the recovered flow~$\vect z$ at average prices.
+By~\eqref{eq:wide-slack} and Lemma~\ref{lem:wide-scale} the left side for the optimum is at most $2000n/T<1$.
+By maximizing the linear profit independently on each arc we see that this verifies optimality for the perturbed costs.
+Inspecting the star gives the answer for the original instance.
+
+\subsection{Parallel tree construction and total work}\label{sec:wide-cost}
+
+First fix an integer $r\ge 3$ independent of the input size.
+We must account both for the capacity range of a small local call and for its probability of failure.
+
+\paragraph{Giving small calls enough vertices}
+For a connected instance with $s$ vertices and edges in total, attach $\lceil m_0^{1/r}\rceil$ extra leaves by unit edges to one vertex.
+As in Lemma~\ref{lem:factory}, this preserves the minimum extension cost of every cut.
+If necessary subdivide parallel edges once with both halves of equal weight, and round up to powers of two after a common rescaling.
+The capacity ratio is polynomial in~$m_0$.
+Indeed $a_e\ge H^{-50}$, positive additions are integer multiples of $a_e$, and all multipliers are polynomial since $w_e\le m_e$.
+As in \secref{factory} total weight grows by at most the hop bound per layer beyond the weight added.
+Thus the padded size makes the range polynomial in the local size for every fixed~$r$.
+
+Use the hierarchical congestion approximator of Agarwal et al.~\cite[Theorems~2.1 and~6.1 of the full version]{AKLP24}.
+This costs $\softO(s+m_0^{1/r})$ work and polylogarithmic depth.
+Their Algorithm~6.1 has logarithmic height by the balanced partitions of Lemma~6.3, which shrink the number of uncontracted vertices by a constant factor above constant size.
+The terminals are leaves.
+The tree has polylogarithmic congestion quality with high probability in the padded size.
+
+For clarity, their Definition~4.2 gives exactly the implication we need.
+Take a maximum flow in this tree from the terminals of one side of a cut to the other side, leaving extra vertices free.
+By max-flow min-cut its value is the minimum extension cost.
+The induced terminal demands are routable in the padded graph with polylogarithmic congestion, so their value is at most that factor times the input cut cost.
+Prune to the original terminals and recompute the tree capacities from the true input paths.
+
+These capacities can only decrease after undoing the common rescaling.
+Indeed, for a fundamental cut saturate all true crossing edges in one direction, using both halves of a subdivided edge.
+The resulting demands have congestion at most one in the rounded graph and hence also in the tree by Definition~4.2.
+The tree load across the edge in question equals the desired path sum.
+Suppress unary nodes and make the terminals leaves as in \secref{trees}.
+The upper bound loses at most a factor two to rounding.
+Routing the true input edges along their paths proves domination.
+By the $O(\log^9 m_0)$ bound in Theorem~2.1 of Agarwal et al., the resulting tree has quality at most $A=\lceil\log_2(2m_0)\rceil^{12}$ for large~$m_0$.
+The normalization costs nearly linear work by grouping path entries.
+
+\paragraph{Selecting a tree by comparing trees}
+The probability of error in one local call might still be too large for a union bound.
+We can amplify it without testing any cuts in the input graph.
+Run $\lceil\log^2 m_0\rceil$ independent constructions on the same input.
+Cap the resources of each construction at its stated bounds.
+Replace a timed-out, malformed or excessively tall output by a star, always setting capacities by the true path sums.
+With probability $1-m_0^{-\omega(1)}$ a strict majority have quality at most~$A$, by a Chernoff bound.
+Call these trees good.
+
+For every ordered pair of candidates $U,V$, check whether
+\begin{equation}\label{eq:compare}
+	c_U^*(S_i)\le A C_i^V\qquad\text{for every edge $i$ of $V$},
+\end{equation}
+where $S_i$ is the set of terminals below~$i$.
+If $U$ is good it passes against every~$V$, by domination.
+Select a tree passing against a strict majority, aborting if none exists.
+Its comparisons include one with a good~$V$.
+For any terminal cut, write a cheapest extension in~$V$ as the symmetric difference of the subtrees at its boundary edges, complementing if the root lies inside.
+Take the same symmetric difference of minimizing extensions in~$U$ for these subtree cuts.
+This extends the prescribed labels and its cost is at most the sum of the individual costs.
+Thus $c_U^*\le A c_V^*$ on all cuts and the selected tree has quality at most $A^2$.
+
+To check~\eqref{eq:compare}, mark in $U$ the root paths of the terminals of~$S_i$.
+Branches outside the marked tree need only one precomputed value, the minimum cost of setting all their leaves to zero when the parent has label one, including the attachment edge in that cost.
+The cost is zero for parent label zero.
+Compute these values bottom up with two labels per node and sum the child contributions at each parent.
+For each query subtract the contributions of marked children and recompute only on the marked tree, forcing exactly the designated leaves to one.
+The sum of $|S_i|$ is bounded by the number of terminals times the height of~$V$.
+Listing the paths and doing the two-label computation by levels for all queries in parallel therefore takes nearly linear work and polylogarithmic depth.
+No synchronization of price shifts across alternative trees is needed.
+All but the selected tree are discarded before use.
+
+\input{select}
+\begin{proof}[Proof of Theorem~\ref{thm:wide}]
+	Use $Q=A^{2(r+1)}$ by Lemma~\ref{lem:compose} and set
+	\[
+		b=\max\{\lceil n^{1/r}\rceil,\lceil Q p^{10}\rceil\}.
+	\]
+	For fixed $r$, $Q$ and $1/\nu$ are polylogarithmic, $K=b^r=\softO(n)$ and $b=\softO(n^{1/r})$.
+	The number of actions and short-arc queries per scale is $\softO(n)$.
+	Each short-arc query costs $\softO(1/\lambda)$, and each sequence of local increases takes polylogarithmic depth.
+	There are $\softO(m)$ individual increases by their potential decrease.
+	All global decreases together cost $\softO(m)$, and $\mathcal L/\tau=\softO(m)$ in Lemma~\ref{lem:batch}.
+
+	The clock advances by $\softO(n)$ in total, including at most $\lambda V_*$ from resets.
+	Level~$j$ has $\softO(k_j)$ builds.
+	As in \secref{implementation}, with $k_0=1$, each build scans at most
+	\[
+		O\left(\frac{V_*+K/\lambda}{k_{j-1}}\right)
+		=\softO(m/k_{j-1})
+	\]
+	records.
+	Indeed the first list has $v_e>k_{j-1}$, and the second contains at most one record per reset since the surviving predecessor was built.
+	When $j=1$ scan all arcs.
+	Marked paths add only a polylogarithmic factor.
+	Thus total unpadded size is $\softO(m b)$.
+	There are $\softO(n)$ calls in total, so padding costs only $\softO(nm_0^{1/r})$ additional work.
+	Since $nm_0^{1/r}=O(m_0 n^{1/r})$, the work is $\softO(m_0 n^{1/r})$ in all.
+	Every batch takes polylogarithmic depth by Lemma~\ref{lem:batch}, giving total depth $\softO(n)$.
+
+	Use fresh randomness in each construction.
+	Conditional on the preceding successes, the same amplification applies to the next input.
+	Union bound over the polynomially many calls.
+	Run capped attempts, aborting also on any malformed operation or failed final check.
+	A single attempt succeeds with probability at least $1/2$ for all large inputs.
+	Repeat with fresh randomness.
+	The certificate in \secref{isolate} guarantees correctness, and $O(\log m_0)$ attempts suffice with high probability.
+	Choosing a fixed integer $r\ge3$ with $r>1/\epsilon$ gives the claimed tradeoff.
+
+	To obtain almost-linear work with a single algorithm, we try several values of~$r$.
+	In one pass try $r=\lfloor\log\log m_0\rfloor,\ldots,3$ in descending order, allowing $\lceil\log^2 m_0\rceil$ attempts at each value.
+	Cap each attempt at $m_0^{1+3/r}$ work and $nm_0^{1/r}$ depth.
+	Use the explicit choices above, taking integer upper bounds for logarithms.
+	For this schedule we cap the local polylogarithmic factors for individual tree calls by $(\log m_0)^{\lceil\log\log m_0\rceil}$, which eventually covers every fixed exponent.
+	The global limits still apply.
+	Repeat passes until verified.
+	For both algorithms, run a sequential exact solver on one spare processor to ensure termination even below the asymptotic size cutoffs.
+
+	Work limits can be enforced by prefix sums on the sizes of batches before allocation, with polylogarithmic overhead.
+	For any fixed $r_0\ge3$, the caps at $r_0$ eventually cover a successful run.
+	With probability $1-m_0^{-\omega(1)}$ the first pass has therefore stopped by $r_0$.
+	The cost through that point is at most $\softO(m_0^{1+3/r_0})$ work and $\softO(nm_0^{1/r_0})$ depth.
+	Since $r_0$ is arbitrary, the work is $m_0^{1+o(1)}$ with high probability.
+	The simple input has $m_0<n^2$, so the depth bound becomes $n^{1+o(1)}$ with high probability.
+\end{proof}
+
+\input{cycles}

@@ -1,0 +1,68 @@
+\subsubsection{One price change with retained weights}\label{sec:move}
+We allow some imprecision from the outset.
+Let $\widehat w_e$ approximate $w_e$ within a factor four, and let $\mu_e\ge\max\{1,\widehat w_e\}$ be the multiplier represented by the tree.
+The graph weights for this tree are $a_e\mu_e$.
+Assume its quality is at most~$Q$.
+For the moment set $\mu_e=\widehat w_e=w_e$ and $Q=A$.
+The more general case will save rebuilds later.
+
+Maintain stored drops $\bar p_e$ with $|\bar p_e-p_e|\le\delta$.
+Let $\bar{\vect r}$ be~\eqref{eq:grad} evaluated at those drops, which need not themselves come from common prices.
+Fix $0<\nu\le\zeta/(100Q)$ and set
+\[
+	L=100(\sigma^{-2}+\kappa+1),\qquad
+	\delta=\nu t/(1000L).
+\]
+Choose any tree edge with $|\bar r(S)|>\nu t C$, where $S$ denotes its descendant terminals and $C$ its capacity.
+Add $-h\sgn(\bar r(S))$ to their prices, with
+\[
+	h=\frac{\nu t}{256LC}.
+\]
+In particular a shortage raises prices.
+
+\begin{lemma}\label{lem:move}
+	Each move decreases $F$ by at least $\nu t Ch/2$.
+	For any sequence starting at~$\vect P_0$, the number of moves is at most $512LD/\nu^2$ and
+	\begin{equation}\label{eq:travel}
+		\sum_{\rm moves}\sum_e\mu_e|\Delta p_e|\le \mass:=\sum_{\rm moves}Ch
+		\le 2G/(\nu t).
+	\end{equation}
+	If no test passes, then, with $E_e=\mu_e-\widehat w_e$,
+	\begin{equation}\label{eq:stop}
+		\langle\vect r,\vect P-\vect U\rangle
+		\le 2\nu Qt\sum_e(4w_e+E_e)|p_e-u_e|.
+	\end{equation}
+\end{lemma}
+
+\begin{proof}
+	Initially $F(\vect P_0)-V(\vect Y)\le G$.
+	As long as $F$ does not increase, $Z(p_e)\le G\le D$ by nonnegativity of the other gap terms.
+	Hence $p_e<1-\sigma/2$, since already the integral of $w-1$ over the last interval of length $1/\kappa$ before $1-\sigma/2$ exceeds~$D$.
+	Also $w_e\le4+4\kappa Z(p_e)$ by integrating over the preceding $1/\kappa$ whenever $w_e\ge4$.
+
+	On $p\le1-\sigma/4$, $g$ has slope at most $Lw(p)$ and $|\frac{d}{dp}\log w(p)|\le\kappa$ on each smooth piece.
+	A crossing drop changes by $a_e h\le Ch$ since $\mu_e\ge1$ throughout our implementations.
+	The entire step and the stored error stay in the indicated region and change $w_e$ by at most a factor two.
+	By Lemma~\ref{lem:test}, $\sum_{\delta(S)}a_e w_e\le4C$.
+	The error in the starting directional derivative per unit height is at most $8L\delta C$.
+	During the move the derivative changes by at most
+	\[
+		2L\sum_{\delta(S)} a_e w_e|\Delta p_e|\le8LC^2h.
+	\]
+	Their sum is smaller than $\nu tC/2$, so integration proves the decrease and closes the induction.
+	The bound on $\mass$ follows by summing.
+	Every move spends exactly $\nu t/(256L)$ of~$\mass$.
+	The first inequality of~\eqref{eq:travel} is Lemma~\ref{lem:test} again.
+
+	At a stop, every true subtree sum has magnitude at most $2\nu t C$.
+	Apply Lemma~\ref{lem:test} and the level set argument of \figref{levels}, using $\mu_e\le4w_e+E_e$.
+\end{proof}
+
+\paragraph{The first bound}
+When $E_e=0$, the right side of~\eqref{eq:stop} is at most the distance term of Lemma~\ref{lem:distance}.
+Thus a stop completes the refinement.
+Recompute all drops, the gradient and a fresh tree after every move.
+With $\nu=\zeta/(100A)$ we have $D^{1+o(1)}$ moves, each costing $D^{1+o(1)}$.
+This recovers the first $m^{2+o(1)}$ bound using the modified objective.
+We will keep the same move, but separate the cost of changing prices from the cost of changing weights.
+

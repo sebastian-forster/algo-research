@@ -1,0 +1,246 @@
+\subsection{Paying only for what changed}\label{sec:implementation}
+
+A layer update has so far been described as a change to an entire vector of multipliers.
+To obtain almost-linear time we must keep the graph small, find the changed entries without reading the whole vector and implement the price changes without visiting all the vertices below a tree edge.
+
+\subsubsection{Replacing part of a tree}
+
+Peng's approximate maximum-flow algorithm~\cite[Figure~1 of the full version]{Peng16} uses a smaller graph to construct a congestion approximator for a larger one.
+There the construction itself makes recursive calls to the flow algorithm.
+Here the smaller problem arises when some weights increase.
+We already have a tree representing the old weights, and we need to incorporate the increases.
+We will keep every branch that contains no endpoint of a changed edge.
+
+The construction follows the use of a tree together with new edges in van den Brand et al.~\cite[Section 4.3, Figure 1 and Claim 4.21]{BrandCKLMPGS24}.
+Here it suffices to keep whole paths to the root.
+At level zero build a tree on weights~$\vect a$.
+For each positive addition~$z$ on arc~$e$ in the next layer, put a chord of weight $a_e z$ between its terminals.
+Mark the union of the paths from all chord endpoints to the root.
+Replace just this marked tree and the chords by a new tree cut sparsifier.
+All marked vertices are terminals of this smaller construction.
+Keep every unmarked branch with its old point of attachment.
+Use the new root and retain the identities of all old vertices.
+An empty layer leaves the tree unchanged.
+Repeat this operation for subsequent layers.
+
+\input{fig-core}
+\input{replace}
+
+\begin{lemma}\label{lem:compose}
+	Let $H_*$ bound the diameter of each individual construction, including the base.
+	After $r$ layers the resulting tree has quality at most $Q=A^{r+1}$ for weights $a_e\mu_e$ and diameter at most $h_*=2(r+1)H_*$.
+\end{lemma}
+\begin{proof}
+	Each chord costs the same in every extension of a given original cut.
+	Thus adding it preserves the previous quality bound for the graph with the corresponding increase.
+	Now fix the labels of the marked vertices.
+	The costs in hanging branches remain unchanged, and the least cost of extending these labels in the replaced part is between the old cost and $A$ times that cost, including the chords.
+	Minimize over all labels consistent with the original cut.
+	This proves the quality bound by induction.
+	Each replacement increases the maximum distance to the root by at most~$H_*$.
+\end{proof}
+
+\paragraph{Finding the additions}
+For layer one we may scan all arcs.
+For layer $j>1$ inspect only arcs already above the threshold $k_{j-1}/t$ in~\eqref{eq:eligible} and arcs reset since the latest build of layer~$j-1$.
+Every other estimate was covered by the earlier layers and is unchanged.
+The first list grows monotonically.
+For the second, append each reset to a log for every layer and clear the corresponding logs at a rebuild.
+Deduplicate by arc identifier.
+Look up existing additions in the earlier layers by that same identifier.
+
+A surviving layer~$j-1$ has seen fewer than $K/k_{j-1}$ ticks since its build.
+If a whole suffix is due at once, use the newly built predecessor.
+Thus the number of records to inspect per build is at most $(V_*t+K)/k_{j-1}$, up to rounding.
+There are at most $1+(K+V_*)k_j/K$ builds of layer~$j$, since every reset costs at least one unit of~$V_*$.
+Marking the paths costs a further factor $O(h_*)$.
+Consequently the total size of the graphs handed to the tree constructor, including the base, is
+\begin{equation}\label{eq:size}
+	O\left(D+r h_* K b\left(1+200\kappa/\nu\right)^2\right).
+\end{equation}
+Here we used $V_*\le200\kappa\sqrt{DG}/\nu$ from~\eqref{eq:mass}.
+We charge restoring a replaced tree to its construction.
+
+\paragraph{Finding the moves}
+Keep the sum of the stored residual in each current subtree, with a heap of absolute sums divided by capacities.
+Refreshing one arc changes just two root paths.
+At replacement subtract from each marked vertex's sum the sums of its \emph{marked} children.
+The result includes its hanging branches.
+It supplies exactly the vertex mass needed to build the new sums.
+Only the marked edges leave the heap.
+When undoing the replacement use the current masses at the reattached vertices to compute the old sums from the bottom up.
+Those vertices were made leaves of the smaller construction.
+We never have to scan their unmarked children.
+
+\subsubsection{Reading prices and their average}
+
+Orient the tree edges once.
+For a live edge~$i$ store the signed price difference $x_i$ accumulated since its creation.
+A subtree move changes one such difference.
+When an edge is removed by a replacement, suspend it and save its current value~$o_i$.
+Future changes of its difference are the signed sum along the path $P_i$ between its endpoints in the replacement.
+All newly created edges start at zero.
+This convention stores increments of terminal prices relative to~$\vect P_0$ up to an irrelevant translation.
+
+Why does expanding the paths through successive versions stay cheap?
+Let $x_j(u,v)$ be the sum of differences from $u$ to~$v$ in the tree through layer~$j$, including changes that have since been made in higher layers.
+For vertices already present we have
+\begin{equation}\label{eq:path}
+	x_j(u,v)=x_{j+1}(u,v)
+		+\sum_{i\text{ suspended at this replacement on the old path}}\pm o_i .
+\end{equation}
+Replacing each removed edge gives a walk from $u$ to~$v$.
+Backtracking cancels before we expand the next path.
+
+\input{fig-cancel}
+
+Thus we need only one simple path per version.
+Keep parent pointers indexed by layer, appending changes only for the marked vertices.
+Undo versions in reverse order, restoring each difference by adding the signed sum on its replacement path to the saved offset.
+A read takes $O((r+1)h_*\log(r+2))$ operations.
+
+For the average in \algref{average}, keep a second copy of this representation.
+A shift after $\ell$ saves contributes $K-\ell$ times its signed increment to this copy.
+Each subsequent save then counts it once.
+At termination read the accumulated differences, divide by~$K$ and add the starting prices.
+A traversal of the base tree suffices after undoing all layers.
+
+\subsubsection{Updating the drops on sensitive arcs}\label{sec:reports}
+
+We need to know about a large signed change at the time of a gradient test.
+A change that has already canceled can safely be ignored.
+This is the distinction that permits a simple implementation for trees.
+For comparison, van den Brand et al.~\cite[Definition 5.7 and Theorem 5.8 in the full version]{BrandCKLMPGS24} consider propagation of nonnegative increments through more general layered graphs.
+
+A live edge publishes its exact signed difference.
+A suspended edge~$i$ of capacity $C_i$ publishes a value~$f_i$.
+Think of it as a subscriber to the publications on its replacement path.
+An original arc~$e$ is also a subscriber, with base tree path~$P_e$, capacity $C_e=a_e$ and offset zero.
+These last estimates represent the \emph{unnormalized} price changes.
+Impose only a local accuracy requirement,
+\[
+	\rho_i=f_i-o_i-\sum_{k\in P_i}\pm f_k,\qquad
+	|\rho_i|\le\tau/C_i,\qquad
+	\tau=\frac{\delta}{4(r+2)h_*}.
+\]
+
+\paragraph{The accuracy of an original drop}
+Apply~\eqref{eq:path} to the published values, replacing $o_i$ by $o_i+\rho_i$.
+Subtract the exact identity.
+Only the original arc's own discrepancy and one simple path of discrepancies per replacement remain.
+On any such path between the endpoints of~$e$, each edge has capacity at least~$a_e$ by cut domination.
+At the live tree the error is zero.
+Thus multiplying by~$a_e$ gives error at most $(1+rh_*)\tau\le\delta/4$.
+An exact read at the last publication of the original arc and another now can differ by at most $\delta/2$ in normalized units if that publication is unchanged.
+Keep the published value separate from the exact drop stored for computing the gradient.
+
+\paragraph{A deadline for each subscription}
+Let $F_i$ accumulate the absolute changes in~$f_i$.
+When the subscriber recomputes its estimate, give it a deadline $\tau/(H_*C_i)$ above the current counter on every edge of its path.
+Use a heap per publishing edge.
+Process due deadlines from newer to older levels before testing the gradient.
+
+\begin{algorithm2e}[htb]
+	\caption{Recompute one subscriber~$i$ when any of its deadlines is reached}\label{alg:publish}
+	$z\gets o_i+\sum_{k\in P_i}\pm f_k$\;
+	$F_i\gets F_i+|z-f_i|$ and $f_i\gets z$\;
+	Replace the deadlines on $P_i$ by $F_k+\tau/(H_*C_i)$ for $k\in P_i$\;
+	\If{$i$ is an original arc}{Flag it for one exact refresh before the next test\;}
+\end{algorithm2e}
+
+A path has at most $H_*$ terms, proving the local error bound.
+On suspension $o_i=f_i=x_i$ and the new path starts at zero.
+On undo the path is live again.
+Publish the exact restored difference, including the remaining change, before deleting its path records.
+Retain the restored edge's counter.
+Process resulting notifications and exact refreshes before the next move.
+If these cause further resets, advance the clock and undo any additional layers due.
+Build the required suffix once after all such resets.
+Each undo takes place at fixed prices.
+This implements the batching convention of \secref{average}.
+
+\paragraph{Charging a change once per layer}
+Give each newly built edge a fresh index.
+Let $V_i$ be the total variation of its published difference over its lifetime.
+Give original arcs rank one and edges created at layer~$j$ rank $d_i=j+2$, including the base at $j=0$.
+Direct changes on live edges cost $\mass$ in capacity times variation.
+Every other publication changes the estimate by at most the sum of changes on its path since the preceding recomputation, including the forced publication on undo.
+
+For any publishing edge~$k$, the total capacity of subscribers on it is at most~$C_k$ by our choice of path sums.
+Each has rank at most $d_k-1$.
+Intervals charged by a particular subscription are disjoint.
+Weighting by rank and summing therefore gives
+\[
+	\sum_i d_i C_i V_i\le (r+2)\mass+\sum_k(d_k-1)C_kV_k,
+	\qquad \sum_i C_i V_i\le(r+2)\mass.
+\]
+Every ordinary deadline event consumes at least $\tau/H_*$ in child variation weighted by the subscribing capacity.
+The same disjointness bounds the number of such events by $H_*(r+2)\mass/\tau$.
+Forced publications cost a scan per discarded replacement path, covered by the builds.
+The exact reads, heap changes, reset lists and subscriptions cost only polylogarithmic overhead per event, move or input edge of a construction when $r,H_*$ are polylogarithmic.
+
+\subsubsection{The cost of many small tree constructions}\label{sec:factory}
+
+There is a minor issue with the size parameter in the tree theorem.
+A ten-edge graph constructed near the end may still have a capacity ratio polynomial in~$D$.
+We give an implementation that uses exactly the polynomial-range hypothesis of the published theorem.
+
+\begin{lemma}\label{lem:factory}
+	Consider an online sequence of connected graphs with total size $S=D^{1+o(1)}$, with weights and reciprocals bounded by a fixed polynomial in~$D$.
+	We can return a separate tree for each graph with the quality and diameter of \secref{trees}, in $D^{1+o(1)}$ total deterministic operations.
+\end{lemma}
+\begin{proof}
+	Use the dynamic form of Theorem~4.4 of~\cite{BrandCKLMPGS24} only to supply these static trees.
+	Start with a star on $O(S+D)$ fresh vertices, enough to give each graph a disjoint set of leaves.
+	Insert the graph on its leaves and then delete all but one of their star edges.
+	The whole graph stays connected.
+	All that remains outside this instance meets it at just one vertex.
+	Thus every terminal partition of this instance has exactly the same minimum extension cost in the full graph.
+	Round all input weights up within a factor two to a common integer scale of polynomial range.
+	One may subdivide parallel edges once, giving both halves the same weight.
+
+	There are $O(S)$ updates, within the theorem's allowance.
+	Copy the union of paths from the current instance's vertices to any one of them in the maintained tree.
+	Everything omitted is a hanging branch free to take its attachment's label.
+	Use the polylogarithmic hop bound of Remark~4.6 and standard dynamic tree operations to read these paths.
+	Specifically, mirror the reported tree edits in a link-cut tree~\cite{SleatorT83}, expose each path and traverse its auxiliary tree in order.
+	This costs logarithmic amortized overhead per edit and exposed path plus the output size.
+	The tree edits here are the explicit forest changes of Sections 4.2--4.4 of the full version.
+	Normalize the copy by recomputing actual path sums as in \secref{trees}.
+	Future updates cannot change this copy.
+
+	An upper bound on $S$ suffices for initialization.
+	Alternatively start with a budget of~$D$ and double the budget, opening a new star whenever necessary.
+	No earlier instance needs to be reinserted.
+\end{proof}
+
+\subsubsection{Choosing the number of layers}
+
+All estimates used in the theorem must hold simultaneously.
+Fix, for sufficiently large~$D$,
+\[
+	r=\lfloor(\log_2 D)^{1/20}\rfloor,\qquad
+	b=\lceil D^{1/r}\rceil,\qquad K=b^r,\qquad Q=A^{r+1}.
+\]
+Use the tree theorem with size bound $D^2$.
+Since $\log A=O((\log D)^{5/6}\log\log D)$, we have
+$\log Q=o((\log D)/r)$.
+Thus $b\ge10^6\kappa Q$ for sufficiently large~$D$, as required by~\eqref{eq:nu}.
+Also $K\le2^rD$, and $b,Q,1/\nu$ are all $D^{o(1)}$.
+Bounded input sizes can use the first algorithm.
+
+By~\eqref{eq:size} the total input to the tree constructions is $D^{1+o(1)}$, in particular below $D^2$ for sufficiently large~$D$.
+This also gives an a priori initialization bound in Lemma~\ref{lem:factory}.
+All weights have polynomial range.
+Indeed, each positive chord increment is at least the corresponding~$a_e$ and is polynomial by the bound on~$w_e$.
+Each construction increases total weight by at most a factor $H_*$ after adding the chords, by counting uses of tree paths.
+There are at most $r+1$ successive constructions and $H_*^{r+1}=D^{o(1)}$.
+A positive path sum is at least the smallest input weight.
+
+Finally $\mass/\delta\le2000LD/\nu^2$.
+Thus the total number of reports, like the number of moves, is at most $D^{1+o(1)}$.
+This proves the deterministic part of Theorem~\ref{thm:variants}.
+The tree theorem supplies the only graph construction of more than polylogarithmic overhead per input edge.
+The factors from the number of layers and the loss in quality also matter.
+The next algorithm changes how the cuts are used so that their weights need never be rebuilt during a refinement.
+

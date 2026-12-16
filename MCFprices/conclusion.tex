@@ -1,0 +1,50 @@
+\section{Conclusion}\label{sec:end}
+
+An arc can choose its own amount from two prices.
+The difficulty is to coordinate these choices well enough that the last correction costs little.
+We used a bound on this cost to obtain a deterministic $\softO(n^2)$-time algorithm for minimum-cost flow.
+Its two main ingredients have different dependencies on the graph size.
+The deterministic construction of the cuts uses quadratic time up to logarithmic factors.
+Once given the cuts, the deterministic optimization uses only nearly linear time.
+
+This distinction suggests a specific target for deterministic $\softO(m+n)$ time.
+It would suffice to construct the coordinates of \secref{dense-quality} with polylogarithmic quality and polylogarithmic memberships per vertex in that time.
+Our construction explicitly computes a table indexed by pairs of vertices.
+Even if the exact maximum flows in the cut-matching game were free, that table would still be too expensive on a sparse graph.
+A useful intermediate goal would be to choose the two sides from substantially less information about the distances in Section~\ref{dc-sides}.
+
+In parallel we obtain almost-linear work and $n^{1+o(1)}$ depth on general graphs.
+Face prices let us reduce the depth to $\softO(\sqrt n)$ with nearly linear work on planar graphs.
+On general sparse graphs it remains open here to combine $m^{1+o(1)}$ work with depth $O(m^{1-\mu})$ for some constant $\mu>0$.
+Appendix~\ref{sec:span} shows a limitation of combining many price moves while keeping the normalization fixed.
+Internally disjoint paths of length two and one direct arc already force linearly many moves at a fixed relative scale.
+The second example starts from an exact solution of the preceding scale and asks for a stronger reduction in error.
+Neither example rules out renewing the normalization as the algorithm progresses.
+
+For two owners, the $O(n\log^4 n)$-bit protocol leaves three logarithmic factors between the upper bound and the lower bound for communicating the optimum cost.
+For a network of processors, $\softO(n)$ rounds in Broadcast CONGEST are optimal up to logarithmic factors in the worst case.
+The path giving the lower bound has linear diameter.
+Obtaining fewer rounds on networks of small diameter would require faster local optimization or a different way of scheduling the repair.
+
+\begin{acknowledgments}
+	The earlier work on two-party communication was supported in part by a grant of access to OpenAI models through the ChatGPT for Academic Researchers program.
+\end{acknowledgments}
+
+\clearpage
+\begin{aideclaration}
+	Sebastian Forster initiated and directed this project.
+	He posed the two-party problem with private arcs and emphasized the freedom to compute locally.
+	He suggested using machine learning to predict continuations of the optimization and communicating to validate or revise them.
+	The protocol in \secref{two-predict} uses online learning for a more specific task.
+	It updates predictions of correction widths in response to failed tests.
+
+	Forster proposed designing the optimization to make the final correction inexpensive and routing small imbalances on a tree.
+	His suggestion to reuse coarse congestion approximators, inspired by Peng's work, motivated the layered tree construction used in Sections~\ref{sec:implementation} and~\ref{sec:wide-cost}.
+	He pointed out the connection to multiplicative weights and asked how the results of Arora, Hazan and Kale apply to the price updates.
+	He proposed replacing sampling by deterministic updates based on probabilities and pursuing a deterministic construction of the cuts.
+	He set the parallel work and depth targets, suggested batching updates and extending the investigation to planar graphs, and proposed transferring the two-party approach to distributed networks.
+
+	OpenAI's ChatGPT models and Codex developed the algorithms and proofs, drawing on the work credited throughout the paper.
+	Their contributions include the deterministic choice of sides and cut construction, the deterministic optimization in fixed coordinates, the analysis of retained tree weights, the adaptation of Wice's randomized updates, the parallel algorithms, the two-party prediction and communication bounds, and the local optimization and scheduling arguments.
+	They wrote the manuscript and produced the figures.
+\end{aideclaration}

@@ -1,0 +1,262 @@
+\section{The price method for minimum-cost flow}\label{sec:scaling}
+We develop the method first in the sequential setting.
+A price vector will tell us which amounts to change, how much room to reserve for restoring the vertex balances and how to certify the cost of the repaired flow.
+The algorithms in later sections differ in how they perform these tasks.
+
+We start with a simple implementation that takes $m^{2+o(1)}$ time after checking isolated vertices.
+We then derive two known running time bounds to illustrate the versatility of the method.
+In one implementation a cut serves as a test for a change that would improve the prices.
+In the other it serves as a coordinate in which to express a sequence of changes.
+The first use will be important for parallel computation in \secref{wide}, the second for the deterministic quadratic bound in \secref{dense}.
+
+\begin{theorem}\label{thm:variants}
+	An integral minimum-cost flow or a declaration of infeasibility can be obtained deterministically in $m^{1+o(1)}$ operations or by an always correct randomized algorithm in expected $\softO(m+n)$ operations.
+	The deterministic bound applies after the same scan and with the same size convention as in Theorem~\ref{thm:wide}.
+	Both bounds count arithmetic operations as specified in \secref{results}.
+\end{theorem}
+
+The deterministic time bound is due to van den Brand et al.~\cite{BrandCPKLPGSS23} and the randomized one to Wice~\cite{Wice26}.
+Our derivations count operations.
+The bit bound for Theorem~\ref{thm:main} is proved separately in \secref{dense-bits}.
+
+\paragraph{The balance equations}
+Write $u_e$ for the capacity of arc~$e$ and $c_e$ for its cost per unit, which may have either sign.
+Vertex~$v$ requires net inflow~$d_v$, negative for a supply.
+For $e=(i,j)$, put a $-1$ at~$i$ and a $+1$ at~$j$ in the incidence column~$\vect{a}_e$ and zeros elsewhere.
+With these columns in~$\matr{A}$ the problem is
+\[
+	\min\ \vect{c}\tran \vect{z}
+	\quad\text{subject to}\quad
+	\matr{A}\vect{z}=\vect{d},\qquad \zerovec\le \vect{z}\le \vect{u}.
+\]
+Capacities are nonnegative and the data are integral.
+Reject if the demands do not sum to zero.
+Drop arcs of capacity zero.
+
+\input{identity}
+\subsection{Creating room on every arc}
+We want a known feasible flow strictly between the bounds.
+Write $m_e=u_e/2$.
+If the prescribed balances already hold at these amounts, this step may be omitted when the graph is connected.
+A different feasible flow need not have this property.
+To make $\vect{m}$ feasible in general, add a vertex~$o$ of demand zero.
+For each old vertex~$v$ compute $b_v=d_v-(\matr{A}\vect{m})_v$ on the old graph.
+Add two arcs with capacities
+\[
+	u_{ov}=1+2[b_v]_+,\qquad
+	u_{vo}=1+2[-b_v]_+,\qquad [a]_+=\max(a,0).
+\]
+Their half-capacities differ by precisely~$b_v$.
+Both capacities are integers, and the balance at~$o$ follows by summing the others.
+
+\input{star}
+
+Give each new arc the cost per unit $1+2\sum_{\rm old}u_e|c_e|$.
+One integral unit on the star costs more than the entire range of possible costs on the old arcs.
+Thus an integral optimum uses the star exactly when the original instance is infeasible.
+Here we use the integrality of network flows.
+The midpoint construction follows Wice~\cite[Section~7]{Wice26}.
+A feasibility test with zero costs is another option.
+It still leaves the problem of obtaining enough room on each arc.
+
+\paragraph{Giving the unused capacity its own arc}
+Let $q_0$ count the augmented arcs.
+For each arc $e=(i,j)$ introduce a private vertex~$v_e$ with supply~$u_e$.
+Replace~$e$ by the two arcs in \figref{split}.
+Both amounts must be nonnegative and their sum must be~$u_e$.
+The amount on $v_e\to j$ is the original flow.
+The amount on $v_e\to i$ is the unused capacity.
+The latter contributes $u_e-z_e$ at~$i$ where we used to count $-z_e$.
+Thus we increase the required net inflow at~$i$ by~$u_e$.
+Give the first arc cost~$c_e$ and the second cost zero.
+
+\begin{figure}[htb]
+	\centering
+	\begin{tikzpicture}[drawing]
+		\node[site] (i) at (0,0) {$i$};
+		\node[site] (j) at (3.4,0) {$j$};
+		\draw[arcflow] (i)--node[above] {$z_e$} node[below] {cost $c_e$} (j);
+		\draw[faint,->] (4.25,0)--(5.2,0);
+		\node[site] (x) at (6,0) {$i$};
+		\node[site] (y) at (11.4,0) {$j$};
+		\node[site] (p) at (8.7,1.3) {$v_e$};
+		\draw[fix] (p)--node[sloped,above] {$u_e-z_e$} node[sloped,below] {cost $0$} (x);
+		\draw[arcflow] (p)--node[sloped,above] {$z_e$} node[sloped,below] {cost $c_e$} (y);
+		\node[above=1mm of p] {supply $u_e$};
+		\node[below=1mm of x] {add $u_e$ to demand};
+	\end{tikzpicture}
+	\caption{The balance equation at the new vertex enforces the old capacity constraint.
+		The two arcs can now use the same price rule with no explicit upper bounds.}
+	\label{fig:split}
+\end{figure}
+
+From here on $\matr B$ denotes the split incidence matrix with columns~$\col e$.
+We reuse $\vect c,\vect d$ for the split costs and demands and write $\vect m$ for the split midpoint.
+It is positive and satisfies $\matr B\vect m=\vect d$.
+This is the split formulation used by Wice~\cite[Section 7]{Wice26}.
+Let $D$ be the least power of four at least $\max\{m+n,16q_0\}$.
+There are $2q_0$ split arcs.
+Using the larger dimension bound~$D$ will make the same error estimates valid at every scale.
+
+\subsection{The reciprocal rule}
+
+Imagine minimizing the cost while charging a penalty for bringing either amount of a pair close to zero.
+For a positive multiplier~$T$ consider
+\[
+	\min_{\matr B\vect X=\vect d,\ \vect X>0}
+	\left(T\vect c\tran\vect X-\sum_e\log X_e\right).
+\]
+The optimum is unique by strict convexity.
+It exists since the feasible closure is bounded, the midpoint is strictly positive and the penalty tends to infinity on the boundary.
+At the minimum the gradient is orthogonal to the kernel of~$\matr B$.
+Thus for some price vector~$\vect Y$,
+\begin{equation}\label{eq:response}
+	X_e(\vect P)=\frac{1}{Tc_e-\col e\tran\vect P},
+	\qquad
+	\matr B\vect X(\vect Y)=\vect d .
+\end{equation}
+We use this formula at any \emph{trial prices}~$\vect P$ with positive denominators.
+Only the target~$\vect Y$ is required to satisfy the second equation.
+A common translation of all prices has no effect.
+
+For any feasible nonnegative~$\vect z$ the quantity $\vect d\tran\vect P/T$ is a lower bound on its cost.
+In fact
+\begin{equation}\label{eq:gap}
+	T\vect c\tran\vect z-\vect d\tran\vect P
+	=\sum_e z_e/X_e(\vect P).
+\end{equation}
+Each term is exactly one at the target with $\vect z=\vect X(\vect Y)$.
+If we can instead find feasible amounts at most twice the trial amounts, the cost is within $4q_0/T$ of optimality.
+The simple certificate in~\eqref{eq:gap} will also protect us against unsuccessful random choices.
+
+\paragraph{The refinement task}
+For positive vectors put
+\[
+	\psi(s)=s+1/s-2=\frac{(s-1)^2}{s},\quad
+	\gap(\vect x,\vect z)=\sum_e\psi(x_e/z_e),\quad
+	J(\vect P)=\gap(\vect X(\vect P),\vect X(\vect Y)).
+\]
+This is Wice's symmetric error~\cite[Section 2]{Wice26}.
+A call to $\Refine$ receives prices~$\vect P_0$ and a number~$G$ with $J(\vect P_0)\le G\le D$.
+It must return prices with $J(\vect P)\le G/4$.
+Neither $\vect Y$ nor the actual error is supplied to the algorithm.
+
+\subsection{Increasing the cost multiplier}\label{sec:outer}
+
+At $T=0$ the choice of zero prices at old vertices and $2/u_e$ at each private vertex gives exactly the midpoint.
+Start with these same prices at a small positive~$T$ and double both $T$ and all prices at each subsequent scale.
+The trial amounts are then halved.
+The total supplies are unchanged, so at many vertices we will have to correct a substantial error.
+
+\begin{algorithm2e}[htb]
+	\caption{Minimum-cost flow by adjusting prices}\label{alg:outer}
+	Add the star and split the arcs as in \figref{split}\;
+	Choose a power of two $N\ge 100(D+1+\sum_{\rm augmented}u_e|c_e|+\max_e u_e)$\;
+	Set $\vect P$ to the midpoint prices for $T=0$\;
+	\For{$T=N^{-2},2N^{-2},4N^{-2},\ldots,N^2$}{
+		\If{this is not the first scale}{$\vect P\gets 2\vect P$\;}
+		$G\gets D$\;
+		\While{$G>1/(4096D^2)$}{
+			$\vect P\gets \Refine(T,\vect P,G)$\;
+			$G\gets G/4$\;
+		}
+	}
+	Repair the split amounts on a spanning tree and remove fractional bits\;
+	Verify feasibility and the cost certificate (restart on failure in the randomized version)\;
+	\If{any star arc carries flow}{\Return infeasible\;}
+	\Return the integral amounts on the original arcs\;
+\end{algorithm2e}
+
+Use the least eligible~$N$, or a larger polynomial power of two as needed for the randomized routine.
+The following calculation is a version of Wice's doubling argument~\cite[Lemmas 7.3 and 7.4]{Wice26}.
+If $\vect Z$ is the exact target flow at scale~$T$, then
+\[
+	\gap(\vect m,\vect Z)
+	=\langle 1/\vect m-1/\vect Z,\vect Z-\vect m\rangle
+	=-T\vect c\tran(\vect Z-\vect m).
+\]
+Reciprocals are taken entrywise.
+The price terms vanish since both flows have the same balances.
+The error is at most $T\sum_{\rm augmented}u_e|c_e|$.
+Initially this is below $1/100$ and each initial denominator differs from $1/m_e$ by at most one percent in relative terms.
+Thus each initial trial amount and target differ by a factor less than two, giving $J\le D$.
+
+For doubling, let $\vect X,\vect Z$ be the exact targets at $T,2T$ respectively.
+Now $2/\vect X-1/\vect Z$ is itself a price difference vector.
+Consequently
+\[
+	\gap(\vect X/2,\vect Z)
+	=\langle 2/\vect X-1/\vect Z,\vect Z-\vect X/2\rangle
+	=\sum_e(1-X_e/(2Z_e))\le 2q_0 .
+\]
+Here we replaced $\vect Z-\vect X/2$ by $\vect X/2$ inside the inner product.
+The computed amounts before doubling differ from $\vect X$ by a factor at most two.
+Changing a ratio by a factor at most two increases $\psi$ to at most $2\psi+2$.
+Hence after doubling $J\le 8q_0\le D$.
+The midpoint bound above also shows that every target amount and its reciprocal are polynomially bounded.
+More explicitly, $\psi$ of each midpoint-to-target ratio is at most $N^3$.
+Since $1/2\le m_e\le N$, the target amounts and their reciprocals are at most $N^5$.
+For trial amounts with $J\le D$ we lose at most a further factor $D+2$, well within $[N^{-21},N^{21}]$.
+There are $O(\log N\log D)$ calls in all, hence $O(\log^2(2+n+m))$ for polynomially bounded data.
+The arithmetic counts below include the initial scan of the active instance.
+For a tiny graph we take all logarithmic factors to be at least one.
+
+\subsection{One tree suffices for the final repair}\label{sec:repair}
+
+At the last scale put $\vect a=\vect X(\vect P)$.
+By the definition of~$\psi$, the exact target differs from $a_e$ by at most $a_e/(32D)$ on each arc.
+Round every $a_e$ down to a common grid of spacing $2^{-j}\le\min_e a_e/(32D)$, choosing the least nonnegative integer $j$ that works.
+Call the result~$\vect x$.
+Although we do not know the target, we can bound the imbalance on any set~$S$ by comparing with it.
+Internal arcs cancel, giving
+\[
+	\left|\sum_{v\in S}(d_v-(\matr B\vect x)_v)\right|
+	\le\frac{1}{16D}\sum_{e\in\delta(S)}a_e .
+\]
+Here $\delta(S)$ contains all arcs with just one endpoint in~$S$.
+
+Take a maximum spanning tree with weights $a_e$, ignoring directions.
+A tree edge~$i$ is at least as heavy as every arc crossing its fundamental cut, since otherwise we could exchange it.
+Correct the entire imbalance on the tree by sending each subtree's net requirement across its parent edge with the appropriate sign.
+The displayed inequality bounds the correction on~$i$ by $a_i/16$.
+Call the repaired flow~$\vt z'$.
+Its amounts remain positive and at most $2a_e$.
+Since demands are integers the grid is preserved.
+
+\paragraph{Rounding without increasing cost}
+Use Cohen's bit rounding~\cite[Proposition 5.3]{Cohen95}.
+If $j>0$, take the arcs whose numerators on this grid are odd.
+At each vertex their number is even since the signed sum of incident numerators is $2^j d_v$.
+Decompose them into undirected closed tours.
+On each tour add $2^{-j}$ to the arcs pointing along the tour and subtract it on the others, choosing the cheaper traversal direction.
+The two directions have opposite changes in cost.
+Balances are preserved, amounts remain nonnegative and all numerators are now even.
+Halve the denominator and repeat.
+Each round takes linear time and $j=O(\log N)$.
+The supply at each private vertex enforces the capacity even during rounding.
+
+The resulting integral split flow~$\vect z$ satisfies
+\[
+	\vect c\tran\vect z-\vect d\tran\vect P/T\le 4q_0/T<1.
+\]
+To certify this strict inequality it suffices to check positive price denominators, feasibility of the repaired dyadic flow, its coordinate bounds $0\le z'_e\le 2a_e$ and nonincrease of cost on each tour.
+Indeed~\eqref{eq:gap} bounds the sum for $\vt z'$ by $4q_0$, and rounding preserves feasibility.
+Check feasibility and integrality of the output as well.
+By~\eqref{eq:gap} and integrality of the optimum these checks certify optimality, whatever happened during refinement.
+Undoing the split and inspecting the star finishes the algorithm.
+
+
+\begin{algorithm2e}[htb]
+	\caption{Repair and round the final split amounts}\label{alg:round}
+	Choose the grid above and round each amount down to it\;
+	Build a maximum spanning tree using the unrounded amounts\;
+	In postorder send each subtree's missing net inflow over its parent edge\;
+	Check positive denominators, the repaired balances and $0\le z'_e\le 2a_e$ for the repaired flow\;
+	\While{the grid denominator exceeds one}{
+		Pair the incidences of odd numerators into closed tours\;
+		On each tour choose the cheaper traversal and change each amount by one signed grid unit\;
+		Halve the grid denominator and the even numerators\;
+	}
+	Check integral nonnegative amounts, split balances and nonincrease of cost during rounding\;
+	Return the integral flow on success and report failure otherwise\;
+\end{algorithm2e}
